@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:one_minute/models/activity.dart';
 import 'package:one_minute/models/session.dart';
+import 'package:one_minute/screens/activity_edit_screen.dart';
 
 class TimerScreen extends StatefulWidget {
-  const TimerScreen({super.key, required this.activity});
+  const TimerScreen({super.key, required this.activity, this.saveActivity});
 
   final Activity activity;
+  final Future<void> Function(Activity activity)? saveActivity;
 
   @override
   State<TimerScreen> createState() => _TimerScreenState();
@@ -73,6 +75,20 @@ class _TimerScreenState extends State<TimerScreen> {
     });
   }
 
+  Future<void> _editActivity() async {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (context) => ActivityEditScreen(
+          initialActivity: widget.activity,
+          saveActivity: widget.saveActivity,
+        ),
+      ),
+    );
+  }
+
   String _formatTimer(Duration duration) {
     final totalSeconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
     final minutes = totalSeconds ~/ 60;
@@ -132,6 +148,8 @@ class _TimerScreenState extends State<TimerScreen> {
         const Text('1分だけ。'),
         const SizedBox(height: 32),
         FilledButton(onPressed: _start, child: const Text('はじめる')),
+        const SizedBox(height: 8),
+        TextButton(onPressed: _editActivity, child: const Text('活動を変更')),
       ],
     );
   }

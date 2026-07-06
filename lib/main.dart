@@ -25,7 +25,7 @@ class MyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blueGrey),
       ),
       home: activity != null && activity!.isActive
-          ? TimerScreen(activity: activity!)
+          ? TimerScreen(activity: activity!, saveActivity: saveActivity)
           : ActivityEditScreen(saveActivity: saveActivity),
     );
   }

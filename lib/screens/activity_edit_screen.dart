@@ -4,8 +4,13 @@ import 'package:one_minute/screens/timer_screen.dart';
 import 'package:one_minute/services/activity_storage.dart';
 
 class ActivityEditScreen extends StatefulWidget {
-  const ActivityEditScreen({super.key, this.saveActivity});
+  const ActivityEditScreen({
+    super.key,
+    this.initialActivity,
+    this.saveActivity,
+  });
 
+  final Activity? initialActivity;
   final Future<void> Function(Activity activity)? saveActivity;
 
   @override
@@ -13,10 +18,18 @@ class ActivityEditScreen extends StatefulWidget {
 }
 
 class _ActivityEditScreenState extends State<ActivityEditScreen> {
-  final _nameController = TextEditingController();
+  late final TextEditingController _nameController;
   String? _errorText;
   String? _saveError;
   bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(
+      text: widget.initialActivity?.name ?? '',
+    );
+  }
 
   @override
   void dispose() {
@@ -39,13 +52,22 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
     }
 
     final now = DateTime.now();
-    final activity = Activity(
-      id: 'temporary-activity',
-      name: name,
-      createdAt: now,
-      updatedAt: now,
-      isActive: true,
-    );
+    final initialActivity = widget.initialActivity;
+    final activity = initialActivity == null
+        ? Activity(
+            id: 'temporary-activity',
+            name: name,
+            createdAt: now,
+            updatedAt: now,
+            isActive: true,
+          )
+        : Activity(
+            id: initialActivity.id,
+            name: name,
+            createdAt: initialActivity.createdAt,
+            updatedAt: now,
+            isActive: initialActivity.isActive,
+          );
 
     setState(() {
       _errorText = null;
@@ -64,7 +86,10 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
 
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (context) => TimerScreen(activity: activity),
+          builder: (context) => TimerScreen(
+            activity: activity,
+            saveActivity: widget.saveActivity,
+          ),
         ),
       );
     } on Object {
