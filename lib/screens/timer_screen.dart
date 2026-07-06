@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:one_minute/models/activity.dart';
 import 'package:one_minute/models/session.dart';
 
 class TimerScreen extends StatefulWidget {
-  const TimerScreen({super.key});
+  const TimerScreen({super.key, required this.activity});
+
+  final Activity activity;
 
   @override
   State<TimerScreen> createState() => _TimerScreenState();
@@ -28,7 +31,7 @@ class _TimerScreenState extends State<TimerScreen> {
     setState(() {
       _session = Session(
         id: 'current-session',
-        activityId: 'english',
+        activityId: widget.activity.id,
         startedAt: now,
         endedAt: null,
       );
@@ -122,7 +125,7 @@ class _TimerScreenState extends State<TimerScreen> {
   Widget _buildReady() {
     return _content(
       children: [
-        const Text('英語'),
+        Text(widget.activity.name),
         const SizedBox(height: 32),
         Text('1:00', style: Theme.of(context).textTheme.displayLarge),
         const SizedBox(height: 16),
@@ -157,7 +160,7 @@ class _TimerScreenState extends State<TimerScreen> {
     final remainingSeconds = _remainingSeconds(elapsed);
     return _content(
       children: [
-        const Text('英語'),
+        Text(widget.activity.name),
         const SizedBox(height: 32),
         Text(
           _formatTimer(Duration(seconds: remainingSeconds)),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:one_minute/screens/timer_screen.dart';
+import 'package:one_minute/screens/activity_edit_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -16,7 +16,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blueGrey),
       ),
-      home: const TimerScreen(),
+      home: const ActivityEditScreen(),
     );
   }
 }
