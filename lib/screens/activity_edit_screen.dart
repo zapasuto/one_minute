@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:one_minute/models/activity.dart';
+import 'package:one_minute/models/session.dart';
 import 'package:one_minute/screens/timer_screen.dart';
 import 'package:one_minute/services/activity_storage.dart';
 
@@ -8,10 +9,14 @@ class ActivityEditScreen extends StatefulWidget {
     super.key,
     this.initialActivity,
     this.saveActivity,
+    this.saveRunningSession,
+    this.clearRunningSession,
   });
 
   final Activity? initialActivity;
   final Future<void> Function(Activity activity)? saveActivity;
+  final Future<void> Function(Session session)? saveRunningSession;
+  final Future<void> Function()? clearRunningSession;
 
   @override
   State<ActivityEditScreen> createState() => _ActivityEditScreenState();
@@ -89,6 +94,8 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
           builder: (context) => TimerScreen(
             activity: activity,
             saveActivity: widget.saveActivity,
+            saveRunningSession: widget.saveRunningSession,
+            clearRunningSession: widget.clearRunningSession,
           ),
         ),
       );

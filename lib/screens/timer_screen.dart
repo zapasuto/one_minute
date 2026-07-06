@@ -4,12 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:one_minute/models/activity.dart';
 import 'package:one_minute/models/session.dart';
 import 'package:one_minute/screens/activity_edit_screen.dart';
+import 'package:one_minute/services/running_session_storage.dart';
 
 class TimerScreen extends StatefulWidget {
-  const TimerScreen({super.key, required this.activity, this.saveActivity});
+  const TimerScreen({
+    super.key,
+    required this.activity,
+    this.initialSession,
+    this.saveActivity,
+    this.saveRunningSession,
+    this.clearRunningSession,
+  });
 
   final Activity activity;
+  final Session? initialSession;
   final Future<void> Function(Activity activity)? saveActivity;
+  final Future<void> Function(Session session)? saveRunningSession;
+  final Future<void> Function()? clearRunningSession;
 
   @override
   State<TimerScreen> createState() => _TimerScreenState();
@@ -20,6 +31,19 @@ class _TimerScreenState extends State<TimerScreen> {
 
   Session? _session;
   Timer? _refreshTimer;
+  bool _isStarting = false;
+  bool _isFinishing = false;
+  String? _startError;
+  String? _finishError;
+
+  @override
+  void initState() {
+    super.initState();
+    _session = widget.initialSession;
+    if (_session != null) {
+      _startRefreshTimer();
+    }
+  }
 
   @override
   void dispose() {
@@ -27,18 +51,7 @@ class _TimerScreenState extends State<TimerScreen> {
     super.dispose();
   }
 
-  void _start() {
-    final now = DateTime.now();
-
-    setState(() {
-      _session = Session(
-        id: 'current-session',
-        activityId: widget.activity.id,
-        startedAt: now,
-        endedAt: null,
-      );
-    });
-
+  void _startRefreshTimer() {
     _refreshTimer?.cancel();
     _refreshTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
       if (mounted) {
@@ -47,23 +60,95 @@ class _TimerScreenState extends State<TimerScreen> {
     });
   }
 
-  void _finish() {
-    final session = _session;
-    if (session == null || session.endedAt != null) {
+  Future<void> _start() async {
+    if (_isStarting) {
       return;
     }
 
+    final session = Session(
+      id: 'current-session',
+      activityId: widget.activity.id,
+      startedAt: DateTime.now(),
+      endedAt: null,
+    );
+
+    setState(() {
+      _isStarting = true;
+      _startError = null;
+    });
+
+    try {
+      final saveRunningSession =
+          widget.saveRunningSession ??
+          RunningSessionStorage().saveRunningSession;
+      await saveRunningSession(session);
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _session = session;
+        _isStarting = false;
+      });
+      _startRefreshTimer();
+    } on Object {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _isStarting = false;
+        _startError = 'タイマーを開始できませんでした。もう一度お試しください。';
+      });
+    }
+  }
+
+  Future<void> _finish() async {
+    final session = _session;
+    if (session == null || session.endedAt != null || _isFinishing) {
+      return;
+    }
+
+    final endedAt = DateTime.now();
     _refreshTimer?.cancel();
     _refreshTimer = null;
 
     setState(() {
-      _session = Session(
-        id: session.id,
-        activityId: session.activityId,
-        startedAt: session.startedAt,
-        endedAt: DateTime.now(),
-      );
+      _isFinishing = true;
+      _finishError = null;
     });
+
+    try {
+      final clearRunningSession =
+          widget.clearRunningSession ??
+          RunningSessionStorage().clearRunningSession;
+      await clearRunningSession();
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _session = Session(
+          id: session.id,
+          activityId: session.activityId,
+          startedAt: session.startedAt,
+          endedAt: endedAt,
+        );
+        _isFinishing = false;
+      });
+    } on Object {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _isFinishing = false;
+        _finishError = 'タイマーを終了できませんでした。もう一度お試しください。';
+      });
+      _startRefreshTimer();
+    }
   }
 
   void _reset() {
@@ -72,6 +157,10 @@ class _TimerScreenState extends State<TimerScreen> {
 
     setState(() {
       _session = null;
+      _startError = null;
+      _finishError = null;
+      _isStarting = false;
+      _isFinishing = false;
     });
   }
 
@@ -84,6 +173,8 @@ class _TimerScreenState extends State<TimerScreen> {
         builder: (context) => ActivityEditScreen(
           initialActivity: widget.activity,
           saveActivity: widget.saveActivity,
+          saveRunningSession: widget.saveRunningSession,
+          clearRunningSession: widget.clearRunningSession,
         ),
       ),
     );
@@ -147,7 +238,18 @@ class _TimerScreenState extends State<TimerScreen> {
         const SizedBox(height: 16),
         const Text('1分だけ。'),
         const SizedBox(height: 32),
-        FilledButton(onPressed: _start, child: const Text('はじめる')),
+        FilledButton(
+          onPressed: _isStarting ? null : _start,
+          child: const Text('はじめる'),
+        ),
+        if (_startError != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _startError!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+            textAlign: TextAlign.center,
+          ),
+        ],
         const SizedBox(height: 8),
         TextButton(onPressed: _editActivity, child: const Text('活動を変更')),
       ],
@@ -170,7 +272,7 @@ class _TimerScreenState extends State<TimerScreen> {
             style: Theme.of(context).textTheme.displayLarge,
           ),
           const SizedBox(height: 32),
-          OutlinedButton(onPressed: _finish, child: const Text('終了')),
+          _buildFinishControls(),
         ],
       );
     }
@@ -187,7 +289,7 @@ class _TimerScreenState extends State<TimerScreen> {
         const SizedBox(height: 16),
         Text('あと$remainingSeconds秒。'),
         const SizedBox(height: 32),
-        OutlinedButton(onPressed: _finish, child: const Text('終了')),
+        _buildFinishControls(),
       ],
     );
   }
@@ -208,6 +310,25 @@ class _TimerScreenState extends State<TimerScreen> {
         Text(completed ? '1分のつもりだったのにね。' : '始められた。それで十分。'),
         const SizedBox(height: 32),
         FilledButton(onPressed: _reset, child: const Text('おわる')),
+      ],
+    );
+  }
+
+  Widget _buildFinishControls() {
+    return Column(
+      children: [
+        OutlinedButton(
+          onPressed: _isFinishing ? null : _finish,
+          child: const Text('終了'),
+        ),
+        if (_finishError != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _finishError!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
     );
   }

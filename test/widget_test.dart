@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:one_minute/main.dart';
 import 'package:one_minute/models/activity.dart';
+import 'package:one_minute/models/session.dart';
 
 void main() {
   testWidgets('保存済みActivityがない場合は入力画面を表示する', (WidgetTester tester) async {
@@ -133,7 +134,39 @@ void main() {
     expect(find.text('1分だけ。'), findsOneWidget);
   });
 
-  testWidgets('タイマー開始後は活動を変更できない', (WidgetTester tester) async {
+  testWidgets('実行中Sessionを保存してからタイマーを開始する', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '筋トレ',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    Session? savedSession;
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        saveRunningSession: (session) async {
+          savedSession = session;
+        },
+        clearRunningSession: () async {},
+      ),
+    );
+    await tester.tap(find.text('はじめる'));
+    await tester.pump();
+
+    expect(savedSession?.activityId, activity.id);
+    expect(savedSession?.endedAt, isNull);
+    expect(savedSession?.startedAt, isNotNull);
+    expect(find.text('終了'), findsOneWidget);
+    expect(find.text('活動を変更'), findsNothing);
+
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+  });
+
+  testWidgets('実行中Sessionの保存失敗時はタイマーを開始しない', (WidgetTester tester) async {
     final activity = Activity(
       id: 'temporary-activity',
       name: '筋トレ',
@@ -142,13 +175,129 @@ void main() {
       isActive: true,
     );
 
-    await tester.pumpWidget(MyApp(activity: activity));
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        saveRunningSession: (session) async {
+          throw Exception('save failed');
+        },
+      ),
+    );
     await tester.tap(find.text('はじめる'));
     await tester.pump();
 
+    expect(find.text('タイマーを開始できませんでした。もう一度お試しください。'), findsOneWidget);
+    expect(find.text('はじめる'), findsOneWidget);
+    expect(find.text('終了'), findsNothing);
+  });
+
+  testWidgets('60秒以上前の実行中Sessionを達成状態で復元する', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '筋トレ',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final runningSession = Session(
+      id: 'current-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      endedAt: null,
+    );
+
+    await tester.pumpWidget(
+      MyApp(activity: activity, runningSession: runningSession),
+    );
+
+    expect(find.text('今日の1分、達成。'), findsOneWidget);
+    expect(find.text('はじめる'), findsNothing);
     expect(find.text('活動を変更'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Activity IDが異なる実行中Sessionは復元しない', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '筋トレ',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final runningSession = Session(
+      id: 'current-session',
+      activityId: 'different-activity',
+      startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      endedAt: null,
+    );
+
+    await tester.pumpWidget(
+      MyApp(activity: activity, runningSession: runningSession),
+    );
+
+    expect(find.text('1:00'), findsOneWidget);
+    expect(find.text('はじめる'), findsOneWidget);
+    expect(find.text('活動を変更'), findsOneWidget);
+    expect(find.text('今日の1分、達成。'), findsNothing);
+  });
+
+  testWidgets('終了時に実行中Sessionを削除して結果画面へ進む', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '筋トレ',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    var clearCallCount = 0;
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        saveRunningSession: (session) async {},
+        clearRunningSession: () async {
+          clearCallCount++;
+        },
+      ),
+    );
+    await tester.tap(find.text('はじめる'));
+    await tester.pump();
     await tester.tap(find.text('終了'));
     await tester.pump();
+
+    expect(clearCallCount, 1);
+    expect(find.text('始められた。それで十分。'), findsOneWidget);
+    expect(find.text('おわる'), findsOneWidget);
+  });
+
+  testWidgets('実行中Sessionの削除失敗時は実行状態を維持する', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '筋トレ',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        saveRunningSession: (session) async {},
+        clearRunningSession: () async {
+          throw Exception('clear failed');
+        },
+      ),
+    );
+    await tester.tap(find.text('はじめる'));
+    await tester.pump();
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+
+    expect(find.text('タイマーを終了できませんでした。もう一度お試しください。'), findsOneWidget);
+    expect(find.text('終了'), findsOneWidget);
+    expect(find.text('おわる'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
   });
 }
