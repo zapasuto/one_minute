@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:one_minute/models/activity.dart';
 import 'package:one_minute/screens/timer_screen.dart';
+import 'package:one_minute/services/activity_storage.dart';
 
 class ActivityEditScreen extends StatefulWidget {
-  const ActivityEditScreen({super.key});
+  const ActivityEditScreen({super.key, this.saveActivity});
+
+  final Future<void> Function(Activity activity)? saveActivity;
 
   @override
   State<ActivityEditScreen> createState() => _ActivityEditScreenState();
@@ -12,6 +15,8 @@ class ActivityEditScreen extends StatefulWidget {
 class _ActivityEditScreenState extends State<ActivityEditScreen> {
   final _nameController = TextEditingController();
   String? _errorText;
+  String? _saveError;
+  bool _isSaving = false;
 
   @override
   void dispose() {
@@ -19,11 +24,16 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isSaving) {
+      return;
+    }
+
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       setState(() {
         _errorText = '活動名を入力してください。';
+        _saveError = null;
       });
       return;
     }
@@ -37,11 +47,36 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
       isActive: true,
     );
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => TimerScreen(activity: activity),
-      ),
-    );
+    setState(() {
+      _errorText = null;
+      _saveError = null;
+      _isSaving = true;
+    });
+
+    try {
+      final saveActivity =
+          widget.saveActivity ?? ActivityStorage().saveActivity;
+      await saveActivity(activity);
+
+      if (!mounted) {
+        return;
+      }
+
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (context) => TimerScreen(activity: activity),
+        ),
+      );
+    } on Object {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _isSaving = false;
+        _saveError = '活動を保存できませんでした。もう一度お試しください。';
+      });
+    }
   }
 
   @override
@@ -73,7 +108,18 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
                 onSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: 24),
-              FilledButton(onPressed: _submit, child: const Text('決定')),
+              FilledButton(
+                onPressed: _isSaving ? null : _submit,
+                child: const Text('決定'),
+              ),
+              if (_saveError != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _saveError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ],
           ),
         ),
