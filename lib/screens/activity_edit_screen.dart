@@ -11,12 +11,14 @@ class ActivityEditScreen extends StatefulWidget {
     this.saveActivity,
     this.saveRunningSession,
     this.clearRunningSession,
+    this.saveSessionHistory,
   });
 
   final Activity? initialActivity;
   final Future<void> Function(Activity activity)? saveActivity;
   final Future<void> Function(Session session)? saveRunningSession;
   final Future<void> Function()? clearRunningSession;
+  final Future<void> Function(Session session)? saveSessionHistory;
 
   @override
   State<ActivityEditScreen> createState() => _ActivityEditScreenState();
@@ -96,6 +98,7 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
             saveActivity: widget.saveActivity,
             saveRunningSession: widget.saveRunningSession,
             clearRunningSession: widget.clearRunningSession,
+            saveSessionHistory: widget.saveSessionHistory,
           ),
         ),
       );

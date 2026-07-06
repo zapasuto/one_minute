@@ -5,6 +5,7 @@ import 'package:one_minute/models/activity.dart';
 import 'package:one_minute/models/session.dart';
 import 'package:one_minute/screens/activity_edit_screen.dart';
 import 'package:one_minute/services/running_session_storage.dart';
+import 'package:one_minute/services/session_history_storage.dart';
 
 class TimerScreen extends StatefulWidget {
   const TimerScreen({
@@ -14,6 +15,7 @@ class TimerScreen extends StatefulWidget {
     this.saveActivity,
     this.saveRunningSession,
     this.clearRunningSession,
+    this.saveSessionHistory,
   });
 
   final Activity activity;
@@ -21,6 +23,7 @@ class TimerScreen extends StatefulWidget {
   final Future<void> Function(Activity activity)? saveActivity;
   final Future<void> Function(Session session)? saveRunningSession;
   final Future<void> Function()? clearRunningSession;
+  final Future<void> Function(Session session)? saveSessionHistory;
 
   @override
   State<TimerScreen> createState() => _TimerScreenState();
@@ -29,6 +32,7 @@ class TimerScreen extends StatefulWidget {
 class _TimerScreenState extends State<TimerScreen> {
   static const _oneMinute = Duration(minutes: 1);
 
+  final _sessionHistoryStorage = SessionHistoryStorage();
   Session? _session;
   Timer? _refreshTimer;
   bool _isStarting = false;
@@ -65,10 +69,11 @@ class _TimerScreenState extends State<TimerScreen> {
       return;
     }
 
+    final now = DateTime.now();
     final session = Session(
-      id: 'current-session',
+      id: 'session-${now.microsecondsSinceEpoch}',
       activityId: widget.activity.id,
-      startedAt: DateTime.now(),
+      startedAt: now,
       endedAt: null,
     );
 
@@ -111,6 +116,12 @@ class _TimerScreenState extends State<TimerScreen> {
     }
 
     final endedAt = DateTime.now();
+    final endedSession = Session(
+      id: session.id,
+      activityId: session.activityId,
+      startedAt: session.startedAt,
+      endedAt: endedAt,
+    );
     _refreshTimer?.cancel();
     _refreshTimer = null;
 
@@ -120,6 +131,10 @@ class _TimerScreenState extends State<TimerScreen> {
     });
 
     try {
+      final saveSessionHistory =
+          widget.saveSessionHistory ?? _sessionHistoryStorage.saveSession;
+      await saveSessionHistory(endedSession);
+
       final clearRunningSession =
           widget.clearRunningSession ??
           RunningSessionStorage().clearRunningSession;
@@ -130,12 +145,7 @@ class _TimerScreenState extends State<TimerScreen> {
       }
 
       setState(() {
-        _session = Session(
-          id: session.id,
-          activityId: session.activityId,
-          startedAt: session.startedAt,
-          endedAt: endedAt,
-        );
+        _session = endedSession;
         _isFinishing = false;
       });
     } on Object {
@@ -175,6 +185,7 @@ class _TimerScreenState extends State<TimerScreen> {
           saveActivity: widget.saveActivity,
           saveRunningSession: widget.saveRunningSession,
           clearRunningSession: widget.clearRunningSession,
+          saveSessionHistory: widget.saveSessionHistory,
         ),
       ),
     );

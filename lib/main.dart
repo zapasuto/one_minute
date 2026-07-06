@@ -23,6 +23,7 @@ class MyApp extends StatelessWidget {
     this.saveActivity,
     this.saveRunningSession,
     this.clearRunningSession,
+    this.saveSessionHistory,
   });
 
   final Activity? activity;
@@ -30,6 +31,7 @@ class MyApp extends StatelessWidget {
   final Future<void> Function(Activity activity)? saveActivity;
   final Future<void> Function(Session session)? saveRunningSession;
   final Future<void> Function()? clearRunningSession;
+  final Future<void> Function(Session session)? saveSessionHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +52,7 @@ class MyApp extends StatelessWidget {
         saveActivity: saveActivity,
         saveRunningSession: saveRunningSession,
         clearRunningSession: clearRunningSession,
+        saveSessionHistory: saveSessionHistory,
       );
     }
 
@@ -63,6 +66,7 @@ class MyApp extends StatelessWidget {
       saveActivity: saveActivity,
       saveRunningSession: saveRunningSession,
       clearRunningSession: clearRunningSession,
+      saveSessionHistory: saveSessionHistory,
     );
   }
 }

@@ -151,6 +151,7 @@ void main() {
           savedSession = session;
         },
         clearRunningSession: () async {},
+        saveSessionHistory: (session) async {},
       ),
     );
     await tester.tap(find.text('はじめる'));
@@ -159,6 +160,12 @@ void main() {
     expect(savedSession?.activityId, activity.id);
     expect(savedSession?.endedAt, isNull);
     expect(savedSession?.startedAt, isNotNull);
+    expect(savedSession?.id, isNot('current-session'));
+    expect(savedSession?.id, startsWith('session-'));
+    expect(
+      savedSession?.id,
+      'session-${savedSession?.startedAt.microsecondsSinceEpoch}',
+    );
     expect(find.text('終了'), findsOneWidget);
     expect(find.text('活動を変更'), findsNothing);
 
@@ -250,12 +257,56 @@ void main() {
       updatedAt: DateTime(2026, 7, 7),
       isActive: true,
     );
+    Session? runningSession;
+    Session? historySession;
+    final operations = <String>[];
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        saveRunningSession: (session) async {
+          runningSession = session;
+        },
+        saveSessionHistory: (session) async {
+          operations.add('save');
+          historySession = session;
+        },
+        clearRunningSession: () async {
+          operations.add('clear');
+        },
+      ),
+    );
+    await tester.tap(find.text('はじめる'));
+    await tester.pump();
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+
+    expect(operations, ['save', 'clear']);
+    expect(historySession?.id, runningSession?.id);
+    expect(historySession?.activityId, runningSession?.activityId);
+    expect(historySession?.startedAt, runningSession?.startedAt);
+    expect(historySession?.endedAt, isNotNull);
+    expect(find.text('始められた。それで十分。'), findsOneWidget);
+    expect(find.text('おわる'), findsOneWidget);
+  });
+
+  testWidgets('履歴保存失敗時は実行中Sessionを削除しない', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '筋トレ',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
     var clearCallCount = 0;
 
     await tester.pumpWidget(
       MyApp(
         activity: activity,
         saveRunningSession: (session) async {},
+        saveSessionHistory: (session) async {
+          throw Exception('history save failed');
+        },
         clearRunningSession: () async {
           clearCallCount++;
         },
@@ -266,9 +317,12 @@ void main() {
     await tester.tap(find.text('終了'));
     await tester.pump();
 
-    expect(clearCallCount, 1);
-    expect(find.text('始められた。それで十分。'), findsOneWidget);
-    expect(find.text('おわる'), findsOneWidget);
+    expect(clearCallCount, 0);
+    expect(find.text('タイマーを終了できませんでした。もう一度お試しください。'), findsOneWidget);
+    expect(find.text('終了'), findsOneWidget);
+    expect(find.text('おわる'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('実行中Sessionの削除失敗時は実行状態を維持する', (WidgetTester tester) async {
@@ -284,6 +338,7 @@ void main() {
       MyApp(
         activity: activity,
         saveRunningSession: (session) async {},
+        saveSessionHistory: (session) async {},
         clearRunningSession: () async {
           throw Exception('clear failed');
         },
@@ -299,5 +354,40 @@ void main() {
     expect(find.text('おわる'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('復元SessionのIDを維持して履歴へ保存する', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '筋トレ',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final runningSession = Session(
+      id: 'restored-session-id',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(seconds: 10)),
+      endedAt: null,
+    );
+    Session? historySession;
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        runningSession: runningSession,
+        saveSessionHistory: (session) async {
+          historySession = session;
+        },
+        clearRunningSession: () async {},
+      ),
+    );
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+
+    expect(historySession?.id, runningSession.id);
+    expect(historySession?.startedAt, runningSession.startedAt);
+    expect(historySession?.endedAt, isNotNull);
+    expect(find.text('おわる'), findsOneWidget);
   });
 }
