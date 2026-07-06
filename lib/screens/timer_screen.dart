@@ -1,0 +1,197 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:one_minute/models/session.dart';
+
+class TimerScreen extends StatefulWidget {
+  const TimerScreen({super.key});
+
+  @override
+  State<TimerScreen> createState() => _TimerScreenState();
+}
+
+class _TimerScreenState extends State<TimerScreen> {
+  static const _oneMinute = Duration(minutes: 1);
+
+  Session? _session;
+  Timer? _refreshTimer;
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  void _start() {
+    final now = DateTime.now();
+
+    setState(() {
+      _session = Session(
+        id: 'current-session',
+        activityId: 'english',
+        startedAt: now,
+        endedAt: null,
+      );
+    });
+
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  void _finish() {
+    final session = _session;
+    if (session == null || session.endedAt != null) {
+      return;
+    }
+
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+
+    setState(() {
+      _session = Session(
+        id: session.id,
+        activityId: session.activityId,
+        startedAt: session.startedAt,
+        endedAt: DateTime.now(),
+      );
+    });
+  }
+
+  void _reset() {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+
+    setState(() {
+      _session = null;
+    });
+  }
+
+  String _formatTimer(Duration duration) {
+    final totalSeconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
+    final minutes = totalSeconds ~/ 60;
+    final seconds = totalSeconds % 60;
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  String _formatResult(Duration duration) {
+    final totalSeconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
+    final minutes = totalSeconds ~/ 60;
+    final seconds = totalSeconds % 60;
+
+    if (minutes == 0) {
+      return '$seconds秒';
+    }
+
+    return '$minutes分${seconds.toString().padLeft(2, '0')}秒';
+  }
+
+  int _remainingSeconds(Duration elapsed) {
+    final remainingMicroseconds =
+        _oneMinute.inMicroseconds - elapsed.inMicroseconds;
+    if (remainingMicroseconds <= 0) {
+      return 0;
+    }
+
+    return (remainingMicroseconds + Duration.microsecondsPerSecond - 1) ~/
+        Duration.microsecondsPerSecond;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = _session;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('1分だけ！')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: session == null
+              ? _buildReady()
+              : session.endedAt != null
+              ? _buildResult(session)
+              : _buildRunning(session),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReady() {
+    return _content(
+      children: [
+        const Text('英語'),
+        const SizedBox(height: 32),
+        Text('1:00', style: Theme.of(context).textTheme.displayLarge),
+        const SizedBox(height: 16),
+        const Text('1分だけ。'),
+        const SizedBox(height: 32),
+        FilledButton(onPressed: _start, child: const Text('はじめる')),
+      ],
+    );
+  }
+
+  Widget _buildRunning(Session session) {
+    final now = DateTime.now();
+    final elapsed = session.elapsedDuration(now);
+
+    if (session.hasCompletedOneMinute(now)) {
+      return _content(
+        children: [
+          Text('✓', style: Theme.of(context).textTheme.displayMedium),
+          const SizedBox(height: 16),
+          const Text('今日の1分、達成。'),
+          const SizedBox(height: 24),
+          Text(
+            '+${_formatTimer(session.exceededDuration(now))}',
+            style: Theme.of(context).textTheme.displayLarge,
+          ),
+          const SizedBox(height: 32),
+          OutlinedButton(onPressed: _finish, child: const Text('終了')),
+        ],
+      );
+    }
+
+    final remainingSeconds = _remainingSeconds(elapsed);
+    return _content(
+      children: [
+        const Text('英語'),
+        const SizedBox(height: 32),
+        Text(
+          _formatTimer(Duration(seconds: remainingSeconds)),
+          style: Theme.of(context).textTheme.displayLarge,
+        ),
+        const SizedBox(height: 16),
+        Text('あと$remainingSeconds秒。'),
+        const SizedBox(height: 32),
+        OutlinedButton(onPressed: _finish, child: const Text('終了')),
+      ],
+    );
+  }
+
+  Widget _buildResult(Session session) {
+    final now = DateTime.now();
+    final elapsed = session.elapsedDuration(now);
+    final completed = session.hasCompletedOneMinute(now);
+
+    return _content(
+      children: [
+        Text(
+          '今日は ${_formatResult(elapsed)}。',
+          style: Theme.of(context).textTheme.headlineMedium,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 16),
+        Text(completed ? '1分のつもりだったのにね。' : '始められた。それで十分。'),
+        const SizedBox(height: 32),
+        FilledButton(onPressed: _reset, child: const Text('おわる')),
+      ],
+    );
+  }
+
+  Widget _content({required List<Widget> children}) {
+    return Column(mainAxisSize: MainAxisSize.min, children: children);
+  }
+}
