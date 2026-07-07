@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:one_minute/models/activity.dart';
+import 'package:one_minute/models/notification_settings.dart';
 import 'package:one_minute/models/session.dart';
 import 'package:one_minute/screens/timer_screen.dart';
 import 'package:one_minute/services/activity_storage.dart';
@@ -17,6 +18,12 @@ class ActivityEditScreen extends StatefulWidget {
     this.isComeback = false,
     this.monthlyExceededDuration = Duration.zero,
     this.summaryMonth,
+    this.notificationSettings = NotificationSettings.defaults,
+    this.notificationSyncFailed = false,
+    this.requestNotificationPermission,
+    this.scheduleDailyNotification,
+    this.cancelDailyNotification,
+    this.saveNotificationSettings,
   });
 
   final Activity? initialActivity;
@@ -29,6 +36,14 @@ class ActivityEditScreen extends StatefulWidget {
   final bool isComeback;
   final Duration monthlyExceededDuration;
   final DateTime? summaryMonth;
+  final NotificationSettings notificationSettings;
+  final bool notificationSyncFailed;
+  final Future<bool> Function()? requestNotificationPermission;
+  final Future<void> Function(NotificationSettings settings)?
+  scheduleDailyNotification;
+  final Future<void> Function()? cancelDailyNotification;
+  final Future<void> Function(NotificationSettings settings)?
+  saveNotificationSettings;
 
   @override
   State<ActivityEditScreen> createState() => _ActivityEditScreenState();
@@ -114,6 +129,12 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
             isComeback: widget.isComeback,
             monthlyExceededDuration: widget.monthlyExceededDuration,
             summaryMonth: widget.summaryMonth,
+            notificationSettings: widget.notificationSettings,
+            notificationSyncFailed: widget.notificationSyncFailed,
+            requestNotificationPermission: widget.requestNotificationPermission,
+            scheduleDailyNotification: widget.scheduleDailyNotification,
+            cancelDailyNotification: widget.cancelDailyNotification,
+            saveNotificationSettings: widget.saveNotificationSettings,
           ),
         ),
       );

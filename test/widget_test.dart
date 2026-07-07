@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:one_minute/main.dart';
 import 'package:one_minute/models/activity.dart';
+import 'package:one_minute/models/notification_settings.dart';
 import 'package:one_minute/models/session.dart';
 import 'package:one_minute/utils/duration_formatter.dart';
 import 'package:one_minute/widgets/recent_completion_stamps.dart';
@@ -113,6 +114,11 @@ void main() {
         isComeback: true,
         monthlyExceededDuration: const Duration(minutes: 5, seconds: 40),
         summaryMonth: now,
+        notificationSettings: const NotificationSettings(
+          enabled: true,
+          hour: 6,
+          minute: 45,
+        ),
         saveActivity: (activity) async {
           savedActivity = activity;
         },
@@ -144,6 +150,96 @@ void main() {
     expect(find.text('1分だけ。'), findsOneWidget);
     expect(find.text('「1分だけ」のつもりで、今月5分40秒続けました。'), findsOneWidget);
     expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsOneWidget);
+
+    await tester.tap(find.text('通知を設定'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(find.text('06:45'), findsOneWidget);
+  });
+
+  testWidgets('開始前画面から通知設定へ進み戻ると開始前画面を維持する', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(MyApp(activity: activity));
+
+    expect(find.text('通知を設定'), findsOneWidget);
+    await tester.tap(find.text('通知を設定'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('通知を受け取る'), findsOneWidget);
+    expect(find.text('21:00'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('読書'), findsOneWidget);
+    expect(find.text('1:00'), findsOneWidget);
+  });
+
+  testWidgets('通知再同期失敗はready画面を壊さず通知設定画面内で示す', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        notificationSettings: const NotificationSettings(
+          enabled: true,
+          hour: 21,
+          minute: 0,
+        ),
+        notificationSyncFailed: true,
+      ),
+    );
+
+    expect(find.text('1:00'), findsOneWidget);
+    expect(find.text('通知設定を変更できませんでした。もう一度お試しください。'), findsNothing);
+
+    await tester.tap(find.text('通知を設定'));
+    await tester.pumpAndSettle();
+    expect(find.text('通知設定を変更できませんでした。もう一度お試しください。'), findsOneWidget);
+  });
+
+  testWidgets('runningとresult画面には通知設定導線を表示しない', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final session = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(seconds: 10)),
+      endedAt: null,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        runningSession: session,
+        saveSessionHistory: (_) async {},
+        clearRunningSession: () async {},
+      ),
+    );
+
+    expect(find.text('通知を設定'), findsNothing);
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+    expect(find.text('おわる'), findsOneWidget);
+    expect(find.text('通知を設定'), findsNothing);
   });
 
   testWidgets('小さい表示領域でも開始前画面をスクロールして確認できる', (WidgetTester tester) async {

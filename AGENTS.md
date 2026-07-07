@@ -62,6 +62,9 @@
   - `Session`は1回の活動を表す。
   - 保持値は`id`、`activityId`、`startedAt`、`endedAt`。
   - `elapsedDuration()`、`hasCompletedOneMinute()`、`exceededDuration()`、`recordDate`が時間と日付の意味を定義する。
+- `lib/models/notification_settings.dart`
+  - 1日1回の通知について`enabled`、`hour`、`minute`だけを保持する。
+  - 未保存時はOFF、初期候補時刻は21:00。
 
 ### Screens
 
@@ -94,6 +97,12 @@
   - `SessionSummary.isComeback()`が終了済みSessionの活動日から復帰状態を導出する。
   - `SessionSummary.monthlyExceededDuration()`が対象月の「1分の先」を導出する。
   - 永続化やUI責務を持たない。
+- `lib/services/notification_settings_storage.dart`
+  - `SharedPreferencesAsync`で通知のON/OFFと時刻を1件の値として保存・復元する。
+  - 不完全または不正な保存値はOFF・21:00へ安全に戻す。
+- `lib/services/notification_service.dart`
+  - 通知pluginの初期化、permission要求、1件の日次予約、取消を担当する。
+  - Session、Activity、集計、UI文言の判断責務を持たない。
 
 ### Widgets
 
@@ -109,6 +118,8 @@
 - 終了済み履歴は`SessionSummary.comebackDates()`で復帰日Setへ変換する。
 - 同じ終了済み履歴と外から渡したtodayから`SessionSummary.isComeback()`で復帰状態を導出する。
 - 同じ終了済み履歴から対象月の「1分の先」を導出する。
+- 保存済み通知設定を読み込み、ONの場合だけpermissionを要求せず日次予約を再同期する。
+- 通知初期化・再同期失敗をSession履歴やTimer起動へ波及させない。
 - DB読み込みエラーを空履歴に変換せず、そのまま伝播させる。
 - Activityが存在しない、または`isActive == false`なら`ActivityEditScreen`を表示する。
 - 有効なActivityがあれば`TimerScreen`を表示し、Activity IDが一致するrunning Sessionだけを復元する。
@@ -147,6 +158,7 @@
 | comeback dates | 永続化しない | 履歴から`SessionSummary.comebackDates()`で導出 |
 | monthly exceeded duration | 永続化しない | 履歴から`SessionSummary.monthlyExceededDuration()`で導出 |
 | 直近7日スタンプ | 永続化しない | `completedOneMinuteDates`と`comebackDates`を表示するだけ |
+| notification settings | `SharedPreferencesAsync` | `enabled`、`hour`、`minute` |
 
 - 達成フラグ、today状態、stamp状態、streak値を別途保存しない。
 - SQLite読み込みエラーを勝手に空履歴へ変換しない。
@@ -191,6 +203,7 @@
 - 「1分だけ。」
 - 「はじめる」
 - 「活動を変更」
+- 「通知を設定」
 - 直近7日のスタンプ
 - 0秒より大きい場合だけ、今月の「1分の先」を示す補助文
 
@@ -203,6 +216,7 @@
 - 「もう1分だけ。」
 - 「はじめる」
 - 「活動を変更」
+- 「通知を設定」
 - 直近7日のスタンプ
 - 0秒より大きい場合だけ、今月の「1分の先」を示す補助文
 
@@ -288,6 +302,20 @@ visible UIへfailure wordingや罪悪感を誘う文言を追加しない。
 - Activity編集経由でも対象月と月間値を引き継ぐ。
 - 過去月切り替え、目標、グラフ、ランキング等を同時に追加しない。
 
+## ローカル通知の固定仕様
+
+- 通知は初期OFF。初回起動時に勝手に有効化せず、permissionも要求しない。
+- permissionはユーザーが通知をONにした操作時だけ要求する。
+- 通知は固定IDの1件だけを、ユーザー指定時刻に毎日予約する。
+- 通知本文は「1分後には、やめていい。」だけを使う。
+- 不安、罪悪感、損失回避、streakを利用する通知文言を追加しない。
+- 通知設定は`SharedPreferencesAsync`へ保存し、SQLiteやSession、Activityへ混ぜない。
+- ONはpermission、予約、設定保存の順。保存失敗時は予約取消を試みる。
+- OFFは予約取消、設定保存の順。保存失敗時は元の予約復元を試みる。
+- 起動時再同期ではpermissionダイアログを表示せず、保存済み設定を書き換えない。
+- 通知失敗をSession履歴、Timer、達成・復帰・月間集計へ波及させない。
+- 通知設定への導線はready状態だけに表示し、runningとresultには表示しない。
+
 ## 開発エージェントの作業手順
 
 実装依頼を受けたら、次の順番で作業する。
@@ -372,6 +400,9 @@ Dart解析成功を`flutter analyze`成功として報告してはいけない�
 - `test/utils/duration_formatter_test.dart`: 月間超過時間の秒・分・時間表記。
 - `test/widgets/recent_completion_stamps_test.dart`: 直近7日の順序、月またぎ、通常・復帰スタンプ、否定表示なし。
 - `test/widget_test.dart`: Activity、保存失敗、timer開始・終了、復元、履歴保存順序、即時達成反映等の画面連携。
+- `test/services/notification_settings_storage_test.dart`: 通知設定の初期値、保存・復元、不正値。
+- `test/services/notification_service_test.dart`: 固定通知、予約更新、取消、起動時再同期。
+- `test/screens/notification_settings_screen_test.dart`: permission、ON/OFF、時刻変更、失敗時整合性。
 
 ## 現在MVP外の機能
 
@@ -392,4 +423,4 @@ Dart解析成功を`flutter analyze`成功として報告してはいけない�
 - XP
 - long diary
 
-カレンダー、履歴画面、streak、連続日数、過去月切り替え、月間目標、通知等も、個別工程として明示的に依頼されるまで実装しない。
+カレンダー、履歴画面、streak、連続日数、過去月切り替え、月間目標等も、個別工程として明示的に依頼されるまで実装しない。

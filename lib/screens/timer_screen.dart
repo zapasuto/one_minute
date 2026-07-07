@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:one_minute/models/activity.dart';
+import 'package:one_minute/models/notification_settings.dart';
 import 'package:one_minute/models/session.dart';
 import 'package:one_minute/screens/activity_edit_screen.dart';
+import 'package:one_minute/screens/notification_settings_screen.dart';
 import 'package:one_minute/services/running_session_storage.dart';
 import 'package:one_minute/services/session_history_storage.dart';
 import 'package:one_minute/utils/duration_formatter.dart';
@@ -24,6 +26,12 @@ class TimerScreen extends StatefulWidget {
     this.initialSessionIsComeback = false,
     this.monthlyExceededDuration = Duration.zero,
     this.summaryMonth,
+    this.notificationSettings = NotificationSettings.defaults,
+    this.notificationSyncFailed = false,
+    this.requestNotificationPermission,
+    this.scheduleDailyNotification,
+    this.cancelDailyNotification,
+    this.saveNotificationSettings,
   });
 
   final Activity activity;
@@ -38,6 +46,14 @@ class TimerScreen extends StatefulWidget {
   final bool initialSessionIsComeback;
   final Duration monthlyExceededDuration;
   final DateTime? summaryMonth;
+  final NotificationSettings notificationSettings;
+  final bool notificationSyncFailed;
+  final Future<bool> Function()? requestNotificationPermission;
+  final Future<void> Function(NotificationSettings settings)?
+  scheduleDailyNotification;
+  final Future<void> Function()? cancelDailyNotification;
+  final Future<void> Function(NotificationSettings settings)?
+  saveNotificationSettings;
 
   @override
   State<TimerScreen> createState() => _TimerScreenState();
@@ -53,6 +69,8 @@ class _TimerScreenState extends State<TimerScreen> {
   bool _currentSessionIsComeback = false;
   late Duration _monthlyExceededDuration;
   late final DateTime _summaryMonth;
+  late NotificationSettings _notificationSettings;
+  bool _notificationSyncFailed = false;
   Timer? _refreshTimer;
   bool _isStarting = false;
   bool _isFinishing = false;
@@ -71,6 +89,8 @@ class _TimerScreenState extends State<TimerScreen> {
     _monthlyExceededDuration = widget.monthlyExceededDuration;
     final summaryMonth = widget.summaryMonth ?? DateTime.now();
     _summaryMonth = DateTime(summaryMonth.year, summaryMonth.month);
+    _notificationSettings = widget.notificationSettings;
+    _notificationSyncFailed = widget.notificationSyncFailed;
     if (_session != null) {
       _startRefreshTimer();
     }
@@ -231,6 +251,43 @@ class _TimerScreenState extends State<TimerScreen> {
           isComeback: widget.isComeback,
           monthlyExceededDuration: _monthlyExceededDuration,
           summaryMonth: _summaryMonth,
+          notificationSettings: _notificationSettings,
+          notificationSyncFailed: _notificationSyncFailed,
+          requestNotificationPermission: widget.requestNotificationPermission,
+          scheduleDailyNotification: widget.scheduleDailyNotification,
+          cancelDailyNotification: widget.cancelDailyNotification,
+          saveNotificationSettings: widget.saveNotificationSettings,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openNotificationSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => NotificationSettingsScreen(
+          initialSettings: _notificationSettings,
+          initialSyncFailed: _notificationSyncFailed,
+          requestPermission:
+              widget.requestNotificationPermission ?? () async => false,
+          scheduleDaily:
+              widget.scheduleDailyNotification ??
+              (_) async => throw StateError('通知Serviceが設定されていません。'),
+          cancelDaily:
+              widget.cancelDailyNotification ??
+              () async => throw StateError('通知Serviceが設定されていません。'),
+          saveSettings:
+              widget.saveNotificationSettings ??
+              (_) async => throw StateError('通知Storageが設定されていません。'),
+          onSettingsChanged: (settings) {
+            if (!mounted) {
+              return;
+            }
+            setState(() {
+              _notificationSettings = settings;
+              _notificationSyncFailed = false;
+            });
+          },
         ),
       ),
     );
@@ -334,6 +391,10 @@ class _TimerScreenState extends State<TimerScreen> {
         ],
         const SizedBox(height: 8),
         TextButton(onPressed: _editActivity, child: const Text('活動を変更')),
+        TextButton(
+          onPressed: _openNotificationSettings,
+          child: const Text('通知を設定'),
+        ),
         const SizedBox(height: 24),
         RecentCompletionStamps(
           completedOneMinuteDates: _completedOneMinuteDates,

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:one_minute/models/activity.dart';
+import 'package:one_minute/models/notification_settings.dart';
 import 'package:one_minute/models/session.dart';
 import 'package:one_minute/screens/activity_edit_screen.dart';
 import 'package:one_minute/screens/timer_screen.dart';
 import 'package:one_minute/services/activity_storage.dart';
+import 'package:one_minute/services/notification_service.dart';
+import 'package:one_minute/services/notification_settings_storage.dart';
 import 'package:one_minute/services/running_session_storage.dart';
 import 'package:one_minute/services/session_history_storage.dart';
 import 'package:one_minute/services/session_summary.dart';
@@ -13,6 +16,8 @@ Future<void> main() async {
   final activityStorage = ActivityStorage();
   final runningSessionStorage = RunningSessionStorage();
   final sessionHistoryStorage = SessionHistoryStorage();
+  final notificationSettingsStorage = NotificationSettingsStorage();
+  final notificationService = NotificationService();
   final activity = await activityStorage.loadActivity();
   final runningSession = await runningSessionStorage.loadRunningSession();
   final sessions = await sessionHistoryStorage.loadSessions();
@@ -29,6 +34,16 @@ Future<void> main() async {
     sessions,
     now,
   );
+  final notificationSettings = await notificationSettingsStorage.loadSettings();
+  var notificationSyncFailed = false;
+  try {
+    await notificationService.initialize();
+    notificationSyncFailed = !await notificationService.resync(
+      notificationSettings,
+    );
+  } on Object {
+    notificationSyncFailed = notificationSettings.enabled;
+  }
   runApp(
     MyApp(
       activity: activity,
@@ -39,6 +54,12 @@ Future<void> main() async {
       runningSessionIsComeback: runningSessionIsComeback,
       monthlyExceededDuration: monthlyExceededDuration,
       summaryMonth: now,
+      notificationSettings: notificationSettings,
+      notificationSyncFailed: notificationSyncFailed,
+      requestNotificationPermission: notificationService.requestPermission,
+      scheduleDailyNotification: notificationService.scheduleDaily,
+      cancelDailyNotification: notificationService.cancelDaily,
+      saveNotificationSettings: notificationSettingsStorage.saveSettings,
     ),
   );
 }
@@ -54,6 +75,12 @@ class MyApp extends StatelessWidget {
     this.runningSessionIsComeback = false,
     this.monthlyExceededDuration = Duration.zero,
     this.summaryMonth,
+    this.notificationSettings = NotificationSettings.defaults,
+    this.notificationSyncFailed = false,
+    this.requestNotificationPermission,
+    this.scheduleDailyNotification,
+    this.cancelDailyNotification,
+    this.saveNotificationSettings,
     this.saveActivity,
     this.saveRunningSession,
     this.clearRunningSession,
@@ -68,6 +95,14 @@ class MyApp extends StatelessWidget {
   final bool runningSessionIsComeback;
   final Duration monthlyExceededDuration;
   final DateTime? summaryMonth;
+  final NotificationSettings notificationSettings;
+  final bool notificationSyncFailed;
+  final Future<bool> Function()? requestNotificationPermission;
+  final Future<void> Function(NotificationSettings settings)?
+  scheduleDailyNotification;
+  final Future<void> Function()? cancelDailyNotification;
+  final Future<void> Function(NotificationSettings settings)?
+  saveNotificationSettings;
   final Future<void> Function(Activity activity)? saveActivity;
   final Future<void> Function(Session session)? saveRunningSession;
   final Future<void> Function()? clearRunningSession;
@@ -98,6 +133,12 @@ class MyApp extends StatelessWidget {
         isComeback: isComeback,
         monthlyExceededDuration: monthlyExceededDuration,
         summaryMonth: summaryMonth,
+        notificationSettings: notificationSettings,
+        notificationSyncFailed: notificationSyncFailed,
+        requestNotificationPermission: requestNotificationPermission,
+        scheduleDailyNotification: scheduleDailyNotification,
+        cancelDailyNotification: cancelDailyNotification,
+        saveNotificationSettings: saveNotificationSettings,
       );
     }
 
@@ -120,6 +161,12 @@ class MyApp extends StatelessWidget {
           : runningSessionIsComeback,
       monthlyExceededDuration: monthlyExceededDuration,
       summaryMonth: summaryMonth,
+      notificationSettings: notificationSettings,
+      notificationSyncFailed: notificationSyncFailed,
+      requestNotificationPermission: requestNotificationPermission,
+      scheduleDailyNotification: scheduleDailyNotification,
+      cancelDailyNotification: cancelDailyNotification,
+      saveNotificationSettings: saveNotificationSettings,
     );
   }
 }
