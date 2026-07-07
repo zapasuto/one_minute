@@ -90,6 +90,7 @@
 - `lib/services/session_summary.dart`
   - Session集合から派生情報を計算する純粋な集計処理。
   - `SessionSummary.completedOneMinuteDates()`が1分達成日のSetを導出する。
+  - `SessionSummary.isComeback()`が終了済みSessionの活動日から復帰状態を導出する。
   - 永続化やUI責務を持たない。
 
 ### Widgets
@@ -103,6 +104,7 @@
 
 - `lib/main.dart`はFlutter初期化後、Activity、running Session、終了済みSession履歴の順に読み込む。
 - 終了済み履歴は`SessionSummary.completedOneMinuteDates()`で達成日Setへ変換する。
+- 同じ終了済み履歴と外から渡したtodayから`SessionSummary.isComeback()`で復帰状態を導出する。
 - DB読み込みエラーを空履歴に変換せず、そのまま伝播させる。
 - Activityが存在しない、または`isActive == false`なら`ActivityEditScreen`を表示する。
 - 有効なActivityがあれば`TimerScreen`を表示し、Activity IDが一致するrunning Sessionだけを復元する。
@@ -177,6 +179,7 @@
 ### Ready: 今日未達成
 
 - Activity名
+- 復帰状態の場合だけ「おかえり。」
 - `1:00`
 - 「1分だけ。」
 - 「はじめる」
@@ -186,6 +189,7 @@
 ### Ready: 今日達成済み
 
 - Activity名
+- 復帰状態の場合だけ「おかえり。」
 - 「今日の1分は、もうできてる。」
 - `1:00`
 - 「もう1分だけ。」
@@ -240,6 +244,22 @@ visible UIへfailure wordingや罪悪感を誘う文言を追加しない。
 - 日付またぎ判定をWidget側で再実装しない。
 - `Session.recordDate`由来のSetを表示するだけにする。
 - ready状態だけに表示し、runningとresultには表示しない。
+
+## 復帰表示の固定仕様
+
+- 復帰状態は終了済みSession履歴から導出し、永続化しない。
+- `comeback` flag、`lastVisit`、連続日数を保存しない。
+- 活動日は`Session.recordDate`を使い、同日の複数Sessionは1日として扱う。
+- running Sessionは無視する。
+- 1分未満の終了済みSessionも活動日として扱う。
+- 復帰判定に`Session.hasCompletedOneMinute()`を使わない。
+- todayより前の最後の活動日を調べ、間に丸1日以上の空白日があれば復帰とする。
+- 昨日が最後の活動日なら復帰ではなく、一昨日以前なら復帰。
+- 履歴0件、running Sessionだけ、todayのSessionだけなら復帰ではない。
+- 復帰時はready状態のActivity名付近へ通常のTextで「おかえり。」と表示する。
+- Dialog、アニメーション、祝福演出、特別な復帰スタンプを追加しない。
+- runningとresultには表示しない。
+- Activity編集経由でも導出済み復帰状態を引き継ぐ。
 
 ## 開発エージェントの作業手順
 
@@ -321,7 +341,7 @@ Dart解析成功を`flutter analyze`成功として報告してはいけない�
 現在のテストは以下の責務を含む。
 
 - `test/models/session_test.dart`: 59/60/61秒、実行中・終了済み、日付またぎ。
-- `test/services/session_summary_test.dart`: 達成日導出、同日重複、日付またぎ、running除外。
+- `test/services/session_summary_test.dart`: 達成日導出、復帰判定、同日重複、日付またぎ、running除外。
 - `test/widgets/recent_completion_stamps_test.dart`: 直近7日の順序、月またぎ、達成スタンプ、否定表示なし。
 - `test/widget_test.dart`: Activity、保存失敗、timer開始・終了、復元、履歴保存順序、即時達成反映等の画面連携。
 
@@ -344,4 +364,4 @@ Dart解析成功を`flutter analyze`成功として報告してはいけない�
 - XP
 - long diary
 
-カレンダー、履歴画面、streak、復帰判定、月間集計、通知等も、個別工程として明示的に依頼されるまで実装しない。
+カレンダー、履歴画面、streak、特別な復帰スタンプ、月間集計、通知等も、個別工程として明示的に依頼されるまで実装しない。

@@ -18,6 +18,7 @@ class TimerScreen extends StatefulWidget {
     this.clearRunningSession,
     this.saveSessionHistory,
     this.completedOneMinuteDates = const {},
+    this.isComeback = false,
   });
 
   final Activity activity;
@@ -27,6 +28,7 @@ class TimerScreen extends StatefulWidget {
   final Future<void> Function()? clearRunningSession;
   final Future<void> Function(Session session)? saveSessionHistory;
   final Set<DateTime> completedOneMinuteDates;
+  final bool isComeback;
 
   @override
   State<TimerScreen> createState() => _TimerScreenState();
@@ -195,6 +197,7 @@ class _TimerScreenState extends State<TimerScreen> {
           clearRunningSession: widget.clearRunningSession,
           saveSessionHistory: widget.saveSessionHistory,
           completedOneMinuteDates: _completedOneMinuteDates,
+          isComeback: widget.isComeback,
         ),
       ),
     );
@@ -257,8 +260,12 @@ class _TimerScreenState extends State<TimerScreen> {
     return _content(
       children: [
         Text(widget.activity.name),
-        if (completedToday) ...[
+        if (widget.isComeback) ...[
           const SizedBox(height: 16),
+          const Text('おかえり。'),
+        ],
+        if (completedToday) ...[
+          SizedBox(height: widget.isComeback ? 8 : 16),
           const Text('今日の1分は、もうできてる。'),
         ],
         const SizedBox(height: 32),

@@ -98,4 +98,107 @@ void main() {
       expect(SessionSummary.completedOneMinuteDates([session]), isEmpty);
     });
   });
+
+  group('SessionSummary.isComeback', () {
+    final today = DateTime(2026, 7, 7);
+
+    test('履歴0件は復帰ではない', () {
+      expect(SessionSummary.isComeback(const [], today), isFalse);
+    });
+
+    test('running Sessionだけなら復帰ではない', () {
+      final session = Session(
+        id: 'session-1',
+        activityId: 'activity-1',
+        startedAt: DateTime(2026, 7, 1, 10),
+        endedAt: null,
+      );
+
+      expect(SessionSummary.isComeback([session], today), isFalse);
+    });
+
+    test('昨日活動していれば復帰ではない', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 6, 10),
+        duration: const Duration(seconds: 10),
+      );
+
+      expect(SessionSummary.isComeback([session], today), isFalse);
+    });
+
+    test('一昨日が最後の活動日なら復帰', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 5, 10),
+        duration: const Duration(seconds: 10),
+      );
+
+      expect(SessionSummary.isComeback([session], today), isTrue);
+    });
+
+    test('1分未満の終了Sessionも活動日として扱う', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 1, 10),
+        duration: const Duration(seconds: 59),
+      );
+
+      expect(SessionSummary.isComeback([session], today), isTrue);
+    });
+
+    test('同日の複数Sessionを1活動日として扱う', () {
+      final sessions = [
+        endedSession(
+          id: 'session-1',
+          startedAt: DateTime(2026, 7, 5, 8),
+          duration: const Duration(seconds: 10),
+        ),
+        endedSession(
+          id: 'session-2',
+          startedAt: DateTime(2026, 7, 5, 20),
+          duration: const Duration(seconds: 20),
+        ),
+      ];
+
+      expect(SessionSummary.isComeback(sessions, today), isTrue);
+    });
+
+    test('日付またぎSessionはrecordDateの開始日を使う', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 5, 23, 59),
+        duration: const Duration(minutes: 3),
+      );
+
+      expect(SessionSummary.isComeback([session], today), isTrue);
+    });
+
+    test('today自身のSessionしかない場合は復帰ではない', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 7, 10),
+        duration: const Duration(minutes: 2),
+      );
+
+      expect(SessionSummary.isComeback([session], today), isFalse);
+    });
+
+    test('今日のSessionがあっても以前の空白期間から復帰を導出する', () {
+      final sessions = [
+        endedSession(
+          id: 'session-1',
+          startedAt: DateTime(2026, 7, 1, 10),
+          duration: const Duration(seconds: 10),
+        ),
+        endedSession(
+          id: 'session-2',
+          startedAt: DateTime(2026, 7, 7, 10),
+          duration: const Duration(minutes: 2),
+        ),
+      ];
+
+      expect(SessionSummary.isComeback(sessions, today), isTrue);
+    });
+  });
 }

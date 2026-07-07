@@ -19,11 +19,13 @@ Future<void> main() async {
   final completedOneMinuteDates = SessionSummary.completedOneMinuteDates(
     sessions,
   );
+  final isComeback = SessionSummary.isComeback(sessions, DateTime.now());
   runApp(
     MyApp(
       activity: activity,
       runningSession: runningSession,
       completedOneMinuteDates: completedOneMinuteDates,
+      isComeback: isComeback,
     ),
   );
 }
@@ -34,6 +36,7 @@ class MyApp extends StatelessWidget {
     this.activity,
     this.runningSession,
     this.completedOneMinuteDates = const {},
+    this.isComeback = false,
     this.saveActivity,
     this.saveRunningSession,
     this.clearRunningSession,
@@ -43,6 +46,7 @@ class MyApp extends StatelessWidget {
   final Activity? activity;
   final Session? runningSession;
   final Set<DateTime> completedOneMinuteDates;
+  final bool isComeback;
   final Future<void> Function(Activity activity)? saveActivity;
   final Future<void> Function(Session session)? saveRunningSession;
   final Future<void> Function()? clearRunningSession;
@@ -69,6 +73,7 @@ class MyApp extends StatelessWidget {
         clearRunningSession: clearRunningSession,
         saveSessionHistory: saveSessionHistory,
         completedOneMinuteDates: completedOneMinuteDates,
+        isComeback: isComeback,
       );
     }
 
@@ -84,6 +89,7 @@ class MyApp extends StatelessWidget {
       clearRunningSession: clearRunningSession,
       saveSessionHistory: saveSessionHistory,
       completedOneMinuteDates: completedOneMinuteDates,
+      isComeback: isComeback,
     );
   }
 }
