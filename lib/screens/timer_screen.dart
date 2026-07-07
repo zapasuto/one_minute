@@ -63,6 +63,7 @@ class _TimerScreenState extends State<TimerScreen> {
   static const _oneMinute = Duration(minutes: 1);
 
   final _sessionHistoryStorage = SessionHistoryStorage();
+  late Activity _activity;
   Session? _session;
   late final Set<DateTime> _completedOneMinuteDates;
   late final Set<DateTime> _comebackDates;
@@ -74,12 +75,14 @@ class _TimerScreenState extends State<TimerScreen> {
   Timer? _refreshTimer;
   bool _isStarting = false;
   bool _isFinishing = false;
+  bool _isNavigating = false;
   String? _startError;
   String? _finishError;
 
   @override
   void initState() {
     super.initState();
+    _activity = widget.activity;
     _session = widget.initialSession;
     _completedOneMinuteDates = Set<DateTime>.of(widget.completedOneMinuteDates);
     _comebackDates = Set<DateTime>.of(widget.comebackDates);
@@ -119,7 +122,7 @@ class _TimerScreenState extends State<TimerScreen> {
     final now = DateTime.now();
     final session = Session(
       id: 'session-${now.microsecondsSinceEpoch}',
-      activityId: widget.activity.id,
+      activityId: _activity.id,
       startedAt: now,
       endedAt: null,
     );
@@ -235,62 +238,93 @@ class _TimerScreenState extends State<TimerScreen> {
   }
 
   Future<void> _editActivity() async {
-    _refreshTimer?.cancel();
-    _refreshTimer = null;
+    if (_isNavigating) {
+      return;
+    }
+    setState(() {
+      _isNavigating = true;
+    });
 
-    await Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (context) => ActivityEditScreen(
-          initialActivity: widget.activity,
-          saveActivity: widget.saveActivity,
-          saveRunningSession: widget.saveRunningSession,
-          clearRunningSession: widget.clearRunningSession,
-          saveSessionHistory: widget.saveSessionHistory,
-          completedOneMinuteDates: _completedOneMinuteDates,
-          comebackDates: _comebackDates,
-          isComeback: widget.isComeback,
-          monthlyExceededDuration: _monthlyExceededDuration,
-          summaryMonth: _summaryMonth,
-          notificationSettings: _notificationSettings,
-          notificationSyncFailed: _notificationSyncFailed,
-          requestNotificationPermission: widget.requestNotificationPermission,
-          scheduleDailyNotification: widget.scheduleDailyNotification,
-          cancelDailyNotification: widget.cancelDailyNotification,
-          saveNotificationSettings: widget.saveNotificationSettings,
+    Activity? activity;
+    try {
+      activity = await Navigator.of(context).push<Activity>(
+        MaterialPageRoute<Activity>(
+          builder: (context) => ActivityEditScreen(
+            initialActivity: _activity,
+            saveActivity: widget.saveActivity,
+            saveRunningSession: widget.saveRunningSession,
+            clearRunningSession: widget.clearRunningSession,
+            saveSessionHistory: widget.saveSessionHistory,
+            completedOneMinuteDates: _completedOneMinuteDates,
+            comebackDates: _comebackDates,
+            isComeback: widget.isComeback,
+            monthlyExceededDuration: _monthlyExceededDuration,
+            summaryMonth: _summaryMonth,
+            notificationSettings: _notificationSettings,
+            notificationSyncFailed: _notificationSyncFailed,
+            requestNotificationPermission: widget.requestNotificationPermission,
+            scheduleDailyNotification: widget.scheduleDailyNotification,
+            cancelDailyNotification: widget.cancelDailyNotification,
+            saveNotificationSettings: widget.saveNotificationSettings,
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          if (activity != null) {
+            _activity = activity;
+          }
+          _isNavigating = false;
+        });
+      }
+    }
   }
 
   Future<void> _openNotificationSettings() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => NotificationSettingsScreen(
-          initialSettings: _notificationSettings,
-          initialSyncFailed: _notificationSyncFailed,
-          requestPermission:
-              widget.requestNotificationPermission ?? () async => false,
-          scheduleDaily:
-              widget.scheduleDailyNotification ??
-              (_) async => throw StateError('通知Serviceが設定されていません。'),
-          cancelDaily:
-              widget.cancelDailyNotification ??
-              () async => throw StateError('通知Serviceが設定されていません。'),
-          saveSettings:
-              widget.saveNotificationSettings ??
-              (_) async => throw StateError('通知Storageが設定されていません。'),
-          onSettingsChanged: (settings) {
-            if (!mounted) {
-              return;
-            }
-            setState(() {
-              _notificationSettings = settings;
-              _notificationSyncFailed = false;
-            });
-          },
+    if (_isNavigating) {
+      return;
+    }
+    setState(() {
+      _isNavigating = true;
+    });
+
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => NotificationSettingsScreen(
+            initialSettings: _notificationSettings,
+            initialSyncFailed: _notificationSyncFailed,
+            requestPermission:
+                widget.requestNotificationPermission ?? () async => false,
+            scheduleDaily:
+                widget.scheduleDailyNotification ??
+                (_) async => throw StateError('通知Serviceが設定されていません。'),
+            cancelDaily:
+                widget.cancelDailyNotification ??
+                () async => throw StateError('通知Serviceが設定されていません。'),
+            saveSettings:
+                widget.saveNotificationSettings ??
+                (_) async => throw StateError('通知Storageが設定されていません。'),
+            onSettingsChanged: (settings) {
+              if (!mounted) {
+                return;
+              }
+              setState(() {
+                _notificationSettings = settings;
+                _notificationSyncFailed = false;
+              });
+            },
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isNavigating = false;
+        });
+      }
+    }
   }
 
   String _formatTimer(Duration duration) {
@@ -363,7 +397,7 @@ class _TimerScreenState extends State<TimerScreen> {
 
     return _content(
       children: [
-        Text(widget.activity.name),
+        Text(_activity.name),
         if (widget.isComeback) ...[
           const SizedBox(height: 16),
           const Text('おかえり。'),
@@ -390,9 +424,12 @@ class _TimerScreenState extends State<TimerScreen> {
           ),
         ],
         const SizedBox(height: 8),
-        TextButton(onPressed: _editActivity, child: const Text('活動を変更')),
         TextButton(
-          onPressed: _openNotificationSettings,
+          onPressed: _isNavigating ? null : _editActivity,
+          child: const Text('活動を変更'),
+        ),
+        TextButton(
+          onPressed: _isNavigating ? null : _openNotificationSettings,
           child: const Text('通知を設定'),
         ),
         const SizedBox(height: 24),
@@ -438,7 +475,7 @@ class _TimerScreenState extends State<TimerScreen> {
     final remainingSeconds = _remainingSeconds(elapsed);
     return _content(
       children: [
-        Text(widget.activity.name),
+        Text(_activity.name),
         const SizedBox(height: 32),
         Text(
           _formatTimer(Duration(seconds: remainingSeconds)),

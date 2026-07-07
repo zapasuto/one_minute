@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:one_minute/main.dart';
@@ -155,6 +157,100 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     expect(find.text('06:45'), findsOneWidget);
+  });
+
+  testWidgets('Activity編集を保存せず戻ると同じready画面へ戻る', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(MyApp(activity: activity));
+    await tester.tap(find.text('活動を変更'));
+    await tester.pumpAndSettle();
+    expect(find.text('何を1分だけする？'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('読書'), findsOneWidget);
+    expect(find.text('1:00'), findsOneWidget);
+    expect(find.text('はじめる'), findsOneWidget);
+  });
+
+  testWidgets('Activity保存中は戻る操作と多重保存を受け付けない', (tester) async {
+    final saveCompleter = Completer<void>();
+    var saveCalls = 0;
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        saveActivity: (_) {
+          saveCalls++;
+          return saveCompleter.future;
+        },
+      ),
+    );
+    await tester.tap(find.text('活動を変更'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '英語');
+    await tester.tap(find.text('決定'));
+    await tester.tap(find.text('決定'));
+    await tester.pump();
+
+    expect(saveCalls, 1);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+
+    await tester.pageBack();
+    await tester.pump();
+    expect(find.text('何を1分だけする？'), findsOneWidget);
+
+    saveCompleter.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('英語'), findsOneWidget);
+    expect(find.text('1:00'), findsOneWidget);
+  });
+
+  testWidgets('readyの画面遷移を高速連打しても二重pushしない', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(MyApp(activity: activity));
+    await tester.tap(find.text('通知を設定'));
+    await tester.tap(find.text('通知を設定'));
+    await tester.pumpAndSettle();
+    expect(find.text('通知を受け取る'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('1:00'), findsOneWidget);
+
+    await tester.tap(find.text('活動を変更'));
+    await tester.tap(find.text('活動を変更'));
+    await tester.pumpAndSettle();
+    expect(find.text('何を1分だけする？'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('1:00'), findsOneWidget);
   });
 
   testWidgets('開始前画面から通知設定へ進み戻ると開始前画面を維持する', (tester) async {
@@ -327,6 +423,37 @@ void main() {
     expect(find.textContaining('「1分だけ」のつもりで、今月'), findsNothing);
   });
 
+  testWidgets('はじめるの高速連打でもrunning Session保存は1回だけ', (tester) async {
+    final saveCompleter = Completer<void>();
+    var saveCalls = 0;
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        saveRunningSession: (_) {
+          saveCalls++;
+          return saveCompleter.future;
+        },
+      ),
+    );
+    await tester.tap(find.text('はじめる'));
+    await tester.tap(find.text('はじめる'));
+    await tester.pump();
+
+    expect(saveCalls, 1);
+    saveCompleter.complete();
+    await tester.pump();
+    expect(find.text('終了'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('実行中Sessionの保存失敗時はタイマーを開始しない', (WidgetTester tester) async {
     final activity = Activity(
       id: 'temporary-activity',
@@ -442,6 +569,44 @@ void main() {
     expect(historySession?.startedAt, runningSession?.startedAt);
     expect(historySession?.endedAt, isNotNull);
     expect(find.text('始められた。それで十分。'), findsOneWidget);
+    expect(find.text('おわる'), findsOneWidget);
+  });
+
+  testWidgets('終了の高速連打でも履歴保存は1回だけ', (tester) async {
+    final saveCompleter = Completer<void>();
+    var historySaveCalls = 0;
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final runningSession = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(seconds: 10)),
+      endedAt: null,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        runningSession: runningSession,
+        saveSessionHistory: (_) {
+          historySaveCalls++;
+          return saveCompleter.future;
+        },
+        clearRunningSession: () async {},
+      ),
+    );
+    await tester.tap(find.text('終了'));
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+
+    expect(historySaveCalls, 1);
+    saveCompleter.complete();
+    await tester.pump();
     expect(find.text('おわる'), findsOneWidget);
   });
 

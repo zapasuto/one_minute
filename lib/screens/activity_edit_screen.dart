@@ -116,6 +116,11 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
         return;
       }
 
+      if (initialActivity != null) {
+        Navigator.of(context).pop(activity);
+        return;
+      }
+
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           builder: (context) => TimerScreen(
@@ -152,46 +157,51 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('1分だけ！')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'あなたの「1分」を決めよう。',
-                style: Theme.of(context).textTheme.headlineMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-              const Text('何を1分だけする？'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _nameController,
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  errorText: _errorText,
-                ),
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _isSaving ? null : _submit,
-                child: const Text('決定'),
-              ),
-              if (_saveError != null) ...[
-                const SizedBox(height: 12),
+    return PopScope(
+      canPop: !_isSaving,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('1分だけ！')),
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Text(
-                  _saveError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  'あなたの「1分」を決めよう。',
+                  style: Theme.of(context).textTheme.headlineMedium,
                   textAlign: TextAlign.center,
                 ),
+                const SizedBox(height: 32),
+                const Text('何を1分だけする？'),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _nameController,
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    errorText: _errorText,
+                  ),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: _isSaving ? null : _submit,
+                  child: const Text('決定'),
+                ),
+                if (_saveError != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _saveError!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
