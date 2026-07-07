@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:one_minute/main.dart';
 import 'package:one_minute/models/activity.dart';
 import 'package:one_minute/models/session.dart';
+import 'package:one_minute/widgets/recent_completion_stamps.dart';
 
 void main() {
   testWidgets('保存済みActivityがない場合は入力画面を表示する', (WidgetTester tester) async {
@@ -410,6 +411,8 @@ void main() {
     expect(find.text('もう1分だけ。'), findsOneWidget);
     expect(find.text('1分だけ。'), findsNothing);
     expect(find.text('はじめる'), findsOneWidget);
+    expect(find.text('この7日'), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.stampKey), findsOneWidget);
   });
 
   testWidgets('今日が未達成なら既存の開始前文言を表示する', (WidgetTester tester) async {
@@ -431,6 +434,8 @@ void main() {
     expect(find.text('今日の1分は、もうできてる。'), findsNothing);
     expect(find.text('1分だけ。'), findsOneWidget);
     expect(find.text('もう1分だけ。'), findsNothing);
+    expect(find.text('この7日'), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.stampKey), findsNothing);
   });
 
   testWidgets('1分達成Sessionの終了後は再起動なしで達成済み表示になる', (WidgetTester tester) async {
@@ -463,6 +468,7 @@ void main() {
 
     expect(find.text('今日の1分は、もうできてる。'), findsOneWidget);
     expect(find.text('もう1分だけ。'), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.stampKey), findsOneWidget);
   });
 
   testWidgets('1分未満Sessionの終了後は達成済み表示にしない', (WidgetTester tester) async {
@@ -495,5 +501,6 @@ void main() {
 
     expect(find.text('今日の1分は、もうできてる。'), findsNothing);
     expect(find.text('1分だけ。'), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.stampKey), findsNothing);
   });
 }

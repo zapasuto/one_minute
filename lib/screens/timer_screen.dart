@@ -6,6 +6,7 @@ import 'package:one_minute/models/session.dart';
 import 'package:one_minute/screens/activity_edit_screen.dart';
 import 'package:one_minute/services/running_session_storage.dart';
 import 'package:one_minute/services/session_history_storage.dart';
+import 'package:one_minute/widgets/recent_completion_stamps.dart';
 
 class TimerScreen extends StatefulWidget {
   const TimerScreen({
@@ -279,6 +280,11 @@ class _TimerScreenState extends State<TimerScreen> {
         ],
         const SizedBox(height: 8),
         TextButton(onPressed: _editActivity, child: const Text('活動を変更')),
+        const SizedBox(height: 24),
+        RecentCompletionStamps(
+          completedOneMinuteDates: _completedOneMinuteDates,
+          today: today,
+        ),
       ],
     );
   }
