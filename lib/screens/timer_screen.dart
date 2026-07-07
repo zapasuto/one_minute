@@ -6,6 +6,7 @@ import 'package:one_minute/models/session.dart';
 import 'package:one_minute/screens/activity_edit_screen.dart';
 import 'package:one_minute/services/running_session_storage.dart';
 import 'package:one_minute/services/session_history_storage.dart';
+import 'package:one_minute/utils/duration_formatter.dart';
 import 'package:one_minute/widgets/recent_completion_stamps.dart';
 
 class TimerScreen extends StatefulWidget {
@@ -21,6 +22,8 @@ class TimerScreen extends StatefulWidget {
     this.comebackDates = const {},
     this.isComeback = false,
     this.initialSessionIsComeback = false,
+    this.monthlyExceededDuration = Duration.zero,
+    this.summaryMonth,
   });
 
   final Activity activity;
@@ -33,6 +36,8 @@ class TimerScreen extends StatefulWidget {
   final Set<DateTime> comebackDates;
   final bool isComeback;
   final bool initialSessionIsComeback;
+  final Duration monthlyExceededDuration;
+  final DateTime? summaryMonth;
 
   @override
   State<TimerScreen> createState() => _TimerScreenState();
@@ -46,6 +51,8 @@ class _TimerScreenState extends State<TimerScreen> {
   late final Set<DateTime> _completedOneMinuteDates;
   late final Set<DateTime> _comebackDates;
   bool _currentSessionIsComeback = false;
+  late Duration _monthlyExceededDuration;
+  late final DateTime _summaryMonth;
   Timer? _refreshTimer;
   bool _isStarting = false;
   bool _isFinishing = false;
@@ -61,6 +68,9 @@ class _TimerScreenState extends State<TimerScreen> {
     _currentSessionIsComeback = _session == null
         ? false
         : widget.initialSessionIsComeback;
+    _monthlyExceededDuration = widget.monthlyExceededDuration;
+    final summaryMonth = widget.summaryMonth ?? DateTime.now();
+    _summaryMonth = DateTime(summaryMonth.year, summaryMonth.month);
     if (_session != null) {
       _startRefreshTimer();
     }
@@ -169,6 +179,11 @@ class _TimerScreenState extends State<TimerScreen> {
             _comebackDates.add(endedSession.recordDate);
           }
         }
+        final recordDate = endedSession.recordDate;
+        if (recordDate.year == _summaryMonth.year &&
+            recordDate.month == _summaryMonth.month) {
+          _monthlyExceededDuration += endedSession.exceededDuration(endedAt);
+        }
         _session = endedSession;
         _isFinishing = false;
       });
@@ -214,6 +229,8 @@ class _TimerScreenState extends State<TimerScreen> {
           completedOneMinuteDates: _completedOneMinuteDates,
           comebackDates: _comebackDates,
           isComeback: widget.isComeback,
+          monthlyExceededDuration: _monthlyExceededDuration,
+          summaryMonth: _summaryMonth,
         ),
       ),
     );
@@ -255,14 +272,28 @@ class _TimerScreenState extends State<TimerScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('1分だけ！')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: session == null
-              ? _buildReady()
-              : session.endedAt != null
-              ? _buildResult(session)
-              : _buildRunning(session),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const pagePadding = 24.0;
+            final minimumContentHeight = constraints.maxHeight > pagePadding * 2
+                ? constraints.maxHeight - pagePadding * 2
+                : 0.0;
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(pagePadding),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minimumContentHeight),
+                child: Center(
+                  child: session == null
+                      ? _buildReady()
+                      : session.endedAt != null
+                      ? _buildResult(session)
+                      : _buildRunning(session),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -309,6 +340,15 @@ class _TimerScreenState extends State<TimerScreen> {
           comebackDates: _comebackDates,
           today: today,
         ),
+        if (_monthlyExceededDuration.inSeconds > 0) ...[
+          const SizedBox(height: 24),
+          Text(
+            '「1分だけ」のつもりで、今月'
+            '${formatMonthlyExceededDuration(_monthlyExceededDuration)}'
+            '続けました。',
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
     );
   }

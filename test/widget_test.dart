@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:one_minute/main.dart';
 import 'package:one_minute/models/activity.dart';
 import 'package:one_minute/models/session.dart';
+import 'package:one_minute/utils/duration_formatter.dart';
 import 'package:one_minute/widgets/recent_completion_stamps.dart';
 
 void main() {
@@ -110,6 +111,8 @@ void main() {
         completedOneMinuteDates: {previousDay},
         comebackDates: {previousDay},
         isComeback: true,
+        monthlyExceededDuration: const Duration(minutes: 5, seconds: 40),
+        summaryMonth: now,
         saveActivity: (activity) async {
           savedActivity = activity;
         },
@@ -139,10 +142,53 @@ void main() {
     expect(find.text('おかえり。'), findsOneWidget);
     expect(find.text('1:00'), findsOneWidget);
     expect(find.text('1分だけ。'), findsOneWidget);
+    expect(find.text('「1分だけ」のつもりで、今月5分40秒続けました。'), findsOneWidget);
     expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsOneWidget);
   });
 
+  testWidgets('小さい表示領域でも開始前画面をスクロールして確認できる', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(600, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        completedOneMinuteDates: {today},
+        comebackDates: {today},
+        isComeback: true,
+        monthlyExceededDuration: const Duration(hours: 1, minutes: 2),
+        summaryMonth: now,
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+    expect(scrollable.position.maxScrollExtent, greaterThan(0));
+
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -200),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('「1分だけ」のつもりで、今月1時間2分続けました。'), findsOneWidget);
+  });
+
   testWidgets('実行中Sessionを保存してからタイマーを開始する', (WidgetTester tester) async {
+    final now = DateTime.now();
     final activity = Activity(
       id: 'temporary-activity',
       name: '筋トレ',
@@ -155,6 +201,8 @@ void main() {
     await tester.pumpWidget(
       MyApp(
         activity: activity,
+        monthlyExceededDuration: const Duration(minutes: 5),
+        summaryMonth: now,
         saveRunningSession: (session) async {
           savedSession = session;
         },
@@ -176,9 +224,11 @@ void main() {
     );
     expect(find.text('終了'), findsOneWidget);
     expect(find.text('活動を変更'), findsNothing);
+    expect(find.textContaining('「1分だけ」のつもりで、今月'), findsNothing);
 
     await tester.tap(find.text('終了'));
     await tester.pump();
+    expect(find.textContaining('「1分だけ」のつもりで、今月'), findsNothing);
   });
 
   testWidgets('実行中Sessionの保存失敗時はタイマーを開始しない', (WidgetTester tester) async {
@@ -255,6 +305,7 @@ void main() {
     expect(find.text('はじめる'), findsOneWidget);
     expect(find.text('活動を変更'), findsOneWidget);
     expect(find.text('今日の1分、達成。'), findsNothing);
+    expect(find.textContaining('「1分だけ」のつもりで、今月'), findsNothing);
   });
 
   testWidgets('終了時に実行中Sessionを削除して結果画面へ進む', (WidgetTester tester) async {
@@ -306,13 +357,16 @@ void main() {
       updatedAt: DateTime(2026, 7, 7),
       isActive: true,
     );
+    final now = DateTime.now();
     final runningSession = Session(
       id: 'running-session',
       activityId: activity.id,
-      startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      startedAt: now.subtract(const Duration(minutes: 3)),
       endedAt: null,
     );
     var clearCallCount = 0;
+    var historySaveAttempts = 0;
+    Session? savedSession;
 
     await tester.pumpWidget(
       MyApp(
@@ -320,8 +374,14 @@ void main() {
         runningSession: runningSession,
         isComeback: true,
         runningSessionIsComeback: true,
+        monthlyExceededDuration: const Duration(minutes: 5),
+        summaryMonth: now,
         saveSessionHistory: (session) async {
-          throw Exception('history save failed');
+          historySaveAttempts++;
+          savedSession = session;
+          if (historySaveAttempts == 1) {
+            throw Exception('history save failed');
+          }
         },
         clearRunningSession: () async {
           clearCallCount++;
@@ -337,7 +397,23 @@ void main() {
     expect(find.text('おわる'), findsNothing);
     expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsNothing);
 
-    await tester.pumpWidget(const SizedBox());
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+    await tester.tap(find.text('おわる'));
+    await tester.pump();
+
+    expect(historySaveAttempts, 2);
+    expect(clearCallCount, 1);
+    final monthlyTotal =
+        const Duration(minutes: 5) +
+        savedSession!.exceededDuration(savedSession!.endedAt!);
+    expect(
+      find.text(
+        '「1分だけ」のつもりで、今月'
+        '${formatMonthlyExceededDuration(monthlyTotal)}続けました。',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('実行中Sessionの削除失敗時は実行状態を維持する', (WidgetTester tester) async {
@@ -348,12 +424,15 @@ void main() {
       updatedAt: DateTime(2026, 7, 7),
       isActive: true,
     );
+    final now = DateTime.now();
     final runningSession = Session(
       id: 'running-session',
       activityId: activity.id,
-      startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      startedAt: now.subtract(const Duration(minutes: 3)),
       endedAt: null,
     );
+    var clearAttempts = 0;
+    Session? savedSession;
 
     await tester.pumpWidget(
       MyApp(
@@ -361,9 +440,16 @@ void main() {
         runningSession: runningSession,
         isComeback: true,
         runningSessionIsComeback: true,
-        saveSessionHistory: (session) async {},
+        monthlyExceededDuration: const Duration(minutes: 5),
+        summaryMonth: now,
+        saveSessionHistory: (session) async {
+          savedSession = session;
+        },
         clearRunningSession: () async {
-          throw Exception('clear failed');
+          clearAttempts++;
+          if (clearAttempts == 1) {
+            throw Exception('clear failed');
+          }
         },
       ),
     );
@@ -375,7 +461,22 @@ void main() {
     expect(find.text('おわる'), findsNothing);
     expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsNothing);
 
-    await tester.pumpWidget(const SizedBox());
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+    await tester.tap(find.text('おわる'));
+    await tester.pump();
+
+    expect(clearAttempts, 2);
+    final monthlyTotal =
+        const Duration(minutes: 5) +
+        savedSession!.exceededDuration(savedSession!.endedAt!);
+    expect(
+      find.text(
+        '「1分だけ」のつもりで、今月'
+        '${formatMonthlyExceededDuration(monthlyTotal)}続けました。',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('復元SessionのIDを維持して履歴へ保存する', (WidgetTester tester) async {
@@ -515,6 +616,7 @@ void main() {
   });
 
   testWidgets('1分達成Sessionの終了後は再起動なしで達成済み表示になる', (WidgetTester tester) async {
+    final now = DateTime.now();
     final activity = Activity(
       id: 'temporary-activity',
       name: '読書',
@@ -525,9 +627,10 @@ void main() {
     final runningSession = Session(
       id: 'running-session',
       activityId: activity.id,
-      startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      startedAt: now.subtract(const Duration(minutes: 3)),
       endedAt: null,
     );
+    Session? savedSession;
 
     await tester.pumpWidget(
       MyApp(
@@ -535,7 +638,11 @@ void main() {
         runningSession: runningSession,
         isComeback: true,
         runningSessionIsComeback: true,
-        saveSessionHistory: (session) async {},
+        monthlyExceededDuration: const Duration(minutes: 5),
+        summaryMonth: now,
+        saveSessionHistory: (session) async {
+          savedSession = session;
+        },
         clearRunningSession: () async {},
       ),
     );
@@ -549,6 +656,16 @@ void main() {
     expect(find.byKey(RecentCompletionStamps.stampKey), findsOneWidget);
     expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsOneWidget);
     expect(find.byKey(RecentCompletionStamps.normalStampKey), findsNothing);
+    final monthlyTotal =
+        const Duration(minutes: 5) +
+        savedSession!.exceededDuration(savedSession!.endedAt!);
+    expect(
+      find.text(
+        '「1分だけ」のつもりで、今月'
+        '${formatMonthlyExceededDuration(monthlyTotal)}続けました。',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('1分未満Sessionの終了後は達成済み表示にしない', (WidgetTester tester) async {
@@ -559,10 +676,11 @@ void main() {
       updatedAt: DateTime(2026, 7, 7),
       isActive: true,
     );
+    final now = DateTime.now();
     final runningSession = Session(
       id: 'running-session',
       activityId: activity.id,
-      startedAt: DateTime.now().subtract(const Duration(seconds: 10)),
+      startedAt: now.subtract(const Duration(seconds: 10)),
       endedAt: null,
     );
 
@@ -572,6 +690,8 @@ void main() {
         runningSession: runningSession,
         isComeback: true,
         runningSessionIsComeback: true,
+        monthlyExceededDuration: const Duration(minutes: 5),
+        summaryMonth: now,
         saveSessionHistory: (session) async {},
         clearRunningSession: () async {},
       ),
@@ -585,5 +705,43 @@ void main() {
     expect(find.text('1分だけ。'), findsOneWidget);
     expect(find.byKey(RecentCompletionStamps.stampKey), findsNothing);
     expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsNothing);
+    expect(find.text('「1分だけ」のつもりで、今月5分続けました。'), findsOneWidget);
+  });
+
+  testWidgets('表示対象月とrecordDateの月が異なるSessionは即時加算しない', (
+    WidgetTester tester,
+  ) async {
+    final now = DateTime.now();
+    final previousMonthDate = DateTime(now.year, now.month, 0, 23, 59);
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final runningSession = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: previousMonthDate,
+      endedAt: null,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        runningSession: runningSession,
+        monthlyExceededDuration: const Duration(minutes: 5),
+        summaryMonth: now,
+        saveSessionHistory: (session) async {},
+        clearRunningSession: () async {},
+      ),
+    );
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+    await tester.tap(find.text('おわる'));
+    await tester.pump();
+
+    expect(find.text('「1分だけ」のつもりで、今月5分続けました。'), findsOneWidget);
   });
 }

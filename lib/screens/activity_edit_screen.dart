@@ -15,6 +15,8 @@ class ActivityEditScreen extends StatefulWidget {
     this.completedOneMinuteDates = const {},
     this.comebackDates = const {},
     this.isComeback = false,
+    this.monthlyExceededDuration = Duration.zero,
+    this.summaryMonth,
   });
 
   final Activity? initialActivity;
@@ -25,6 +27,8 @@ class ActivityEditScreen extends StatefulWidget {
   final Set<DateTime> completedOneMinuteDates;
   final Set<DateTime> comebackDates;
   final bool isComeback;
+  final Duration monthlyExceededDuration;
+  final DateTime? summaryMonth;
 
   @override
   State<ActivityEditScreen> createState() => _ActivityEditScreenState();
@@ -108,6 +112,8 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
             completedOneMinuteDates: widget.completedOneMinuteDates,
             comebackDates: widget.comebackDates,
             isComeback: widget.isComeback,
+            monthlyExceededDuration: widget.monthlyExceededDuration,
+            summaryMonth: widget.summaryMonth,
           ),
         ),
       );

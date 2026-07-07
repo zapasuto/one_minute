@@ -242,6 +242,166 @@ void main() {
     });
   });
 
+  group('SessionSummary.monthlyExceededDuration', () {
+    final july = DateTime(2026, 7);
+
+    test('履歴0件ならDuration.zeroを返す', () {
+      expect(
+        SessionSummary.monthlyExceededDuration(const [], july),
+        Duration.zero,
+      );
+    });
+
+    test('running Sessionは無視する', () {
+      final session = Session(
+        id: 'session-1',
+        activityId: 'activity-1',
+        startedAt: DateTime(2026, 7, 7, 10),
+        endedAt: null,
+      );
+
+      expect(
+        SessionSummary.monthlyExceededDuration([session], july),
+        Duration.zero,
+      );
+    });
+
+    test('59秒Sessionの1分の先は0秒', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 7, 10),
+        duration: const Duration(seconds: 59),
+      );
+
+      expect(
+        SessionSummary.monthlyExceededDuration([session], july),
+        Duration.zero,
+      );
+    });
+
+    test('60秒Sessionの1分の先は0秒', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 7, 10),
+        duration: const Duration(seconds: 60),
+      );
+
+      expect(
+        SessionSummary.monthlyExceededDuration([session], july),
+        Duration.zero,
+      );
+    });
+
+    test('61秒Sessionの1分の先は1秒', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 7, 10),
+        duration: const Duration(seconds: 61),
+      );
+
+      expect(
+        SessionSummary.monthlyExceededDuration([session], july),
+        const Duration(seconds: 1),
+      );
+    });
+
+    test('5分Sessionの1分の先は4分', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 7, 10),
+        duration: const Duration(minutes: 5),
+      );
+
+      expect(
+        SessionSummary.monthlyExceededDuration([session], july),
+        const Duration(minutes: 4),
+      );
+    });
+
+    test('複数Sessionの1分の先を合計する', () {
+      final sessions = [
+        endedSession(
+          id: 'session-1',
+          startedAt: DateTime(2026, 7, 7, 10),
+          duration: const Duration(seconds: 61),
+        ),
+        endedSession(
+          id: 'session-2',
+          startedAt: DateTime(2026, 7, 8, 10),
+          duration: const Duration(minutes: 5),
+        ),
+      ];
+
+      expect(
+        SessionSummary.monthlyExceededDuration(sessions, july),
+        const Duration(minutes: 4, seconds: 1),
+      );
+    });
+
+    test('対象月以外のSessionは除外する', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 8, 1, 10),
+        duration: const Duration(minutes: 5),
+      );
+
+      expect(
+        SessionSummary.monthlyExceededDuration([session], july),
+        Duration.zero,
+      );
+    });
+
+    test('年が異なる同月番号を含めない', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2025, 7, 7, 10),
+        duration: const Duration(minutes: 5),
+      );
+
+      expect(
+        SessionSummary.monthlyExceededDuration([session], july),
+        Duration.zero,
+      );
+    });
+
+    test('日付またぎSessionはrecordDateの月へ集計する', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 31, 23, 59),
+        duration: const Duration(minutes: 6),
+      );
+
+      expect(
+        SessionSummary.monthlyExceededDuration([session], july),
+        const Duration(minutes: 5),
+      );
+      expect(
+        SessionSummary.monthlyExceededDuration([session], DateTime(2026, 8)),
+        Duration.zero,
+      );
+    });
+
+    test('1分未満Sessionと達成Sessionが混在しても正しく合計する', () {
+      final sessions = [
+        endedSession(
+          id: 'session-1',
+          startedAt: DateTime(2026, 7, 7, 10),
+          duration: const Duration(seconds: 42),
+        ),
+        endedSession(
+          id: 'session-2',
+          startedAt: DateTime(2026, 7, 8, 10),
+          duration: const Duration(minutes: 3),
+        ),
+      ];
+
+      expect(
+        SessionSummary.monthlyExceededDuration(sessions, july),
+        const Duration(minutes: 2),
+      );
+    });
+  });
+
   group('SessionSummary.isComeback', () {
     final today = DateTime(2026, 7, 7);
 

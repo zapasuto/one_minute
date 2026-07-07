@@ -40,6 +40,27 @@ class SessionSummary {
     return dates;
   }
 
+  static Duration monthlyExceededDuration(
+    Iterable<Session> sessions,
+    DateTime month,
+  ) {
+    var total = Duration.zero;
+
+    for (final session in sessions) {
+      final endedAt = session.endedAt;
+      if (endedAt == null) {
+        continue;
+      }
+
+      final recordDate = session.recordDate;
+      if (recordDate.year == month.year && recordDate.month == month.month) {
+        total += session.exceededDuration(endedAt);
+      }
+    }
+
+    return total;
+  }
+
   static bool isComeback(Iterable<Session> sessions, DateTime today) {
     final normalizedToday = DateTime(today.year, today.month, today.day);
     final previousActivityDates = activityDates(

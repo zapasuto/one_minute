@@ -92,6 +92,7 @@
   - `SessionSummary.completedOneMinuteDates()`が1分達成日のSetを導出する。
   - `SessionSummary.comebackDates()`が終了済みSessionの活動日から履歴上の復帰日Setを導出する。
   - `SessionSummary.isComeback()`が終了済みSessionの活動日から復帰状態を導出する。
+  - `SessionSummary.monthlyExceededDuration()`が対象月の「1分の先」を導出する。
   - 永続化やUI責務を持たない。
 
 ### Widgets
@@ -107,6 +108,7 @@
 - 終了済み履歴は`SessionSummary.completedOneMinuteDates()`で達成日Setへ変換する。
 - 終了済み履歴は`SessionSummary.comebackDates()`で復帰日Setへ変換する。
 - 同じ終了済み履歴と外から渡したtodayから`SessionSummary.isComeback()`で復帰状態を導出する。
+- 同じ終了済み履歴から対象月の「1分の先」を導出する。
 - DB読み込みエラーを空履歴に変換せず、そのまま伝播させる。
 - Activityが存在しない、または`isActive == false`なら`ActivityEditScreen`を表示する。
 - 有効なActivityがあれば`TimerScreen`を表示し、Activity IDが一致するrunning Sessionだけを復元する。
@@ -143,6 +145,7 @@
 | completed Session history | SQLite / `sqflite` | `id`、`activity_id`、`started_at`、`ended_at` |
 | completed dates | 永続化しない | 履歴から`SessionSummary.completedOneMinuteDates()`で導出 |
 | comeback dates | 永続化しない | 履歴から`SessionSummary.comebackDates()`で導出 |
+| monthly exceeded duration | 永続化しない | 履歴から`SessionSummary.monthlyExceededDuration()`で導出 |
 | 直近7日スタンプ | 永続化しない | `completedOneMinuteDates`と`comebackDates`を表示するだけ |
 
 - 達成フラグ、today状態、stamp状態、streak値を別途保存しない。
@@ -171,9 +174,10 @@
 4. running Session保存を削除する。
 5. 両方成功した場合だけresult状態へ移る。
 6. 1分以上なら`endedSession.recordDate`をローカル達成日Setへ追加する。
-7. 履歴保存失敗時はrunning Sessionを削除しない。
-8. running Session削除失敗時もrunning状態を維持する。
-9. 失敗時はUI更新を再開し、同じSession IDでretryできるようにする。
+7. `recordDate`が表示対象月なら`endedSession.exceededDuration(endedAt)`をローカル月間値へ加える。
+8. 履歴保存失敗時はrunning Sessionを削除しない。
+9. running Session削除失敗時もrunning状態を維持する。
+10. 失敗時はUI更新を再開し、同じSession IDでretryできるようにする。
 
 終了処理の順番を理由なく変更しない。保存や削除にかかった時間を活動時間へ加算しない。
 
@@ -188,6 +192,7 @@
 - 「はじめる」
 - 「活動を変更」
 - 直近7日のスタンプ
+- 0秒より大きい場合だけ、今月の「1分の先」を示す補助文
 
 ### Ready: 今日達成済み
 
@@ -199,6 +204,7 @@
 - 「はじめる」
 - 「活動を変更」
 - 直近7日のスタンプ
+- 0秒より大きい場合だけ、今月の「1分の先」を示す補助文
 
 今日達成済みでも「はじめる」を有効に保つ。
 
@@ -268,6 +274,19 @@ visible UIへfailure wordingや罪悪感を誘う文言を追加しない。
 - Dialog、アニメーション、祝福演出を追加しない。
 - runningとresultには表示しない。
 - Activity編集経由でも導出済み復帰状態を引き継ぐ。
+
+## 月間「1分の先」の固定仕様
+
+- 総活動時間ではなく、各終了済みSessionの`Session.exceededDuration(endedAt)`だけを合計する。
+- 60秒以下は0秒。60秒を超えた部分だけを合計する。
+- running Sessionは無視する。
+- 月の所属は`Session.recordDate`のyearとmonthで判定し、終了月を使わない。
+- 集計値を永続化せず、SQLiteの終了済みSession履歴から導出する。
+- ready状態だけに補助文として表示し、runningとresultには表示しない。
+- 合計が1秒未満なら表示しない。
+- 履歴保存とrunning Session削除の両方が成功した後だけ、対象月のローカル値へ即時加算する。
+- Activity編集経由でも対象月と月間値を引き継ぐ。
+- 過去月切り替え、目標、グラフ、ランキング等を同時に追加しない。
 
 ## 開発エージェントの作業手順
 
@@ -349,7 +368,8 @@ Dart解析成功を`flutter analyze`成功として報告してはいけない�
 現在のテストは以下の責務を含む。
 
 - `test/models/session_test.dart`: 59/60/61秒、実行中・終了済み、日付またぎ。
-- `test/services/session_summary_test.dart`: 達成日・復帰日導出、復帰判定、同日重複、日付またぎ、running除外。
+- `test/services/session_summary_test.dart`: 達成日・復帰日・月間超過時間の導出、復帰判定、同日重複、日付またぎ、running除外。
+- `test/utils/duration_formatter_test.dart`: 月間超過時間の秒・分・時間表記。
 - `test/widgets/recent_completion_stamps_test.dart`: 直近7日の順序、月またぎ、通常・復帰スタンプ、否定表示なし。
 - `test/widget_test.dart`: Activity、保存失敗、timer開始・終了、復元、履歴保存順序、即時達成反映等の画面連携。
 
@@ -372,4 +392,4 @@ Dart解析成功を`flutter analyze`成功として報告してはいけない�
 - XP
 - long diary
 
-カレンダー、履歴画面、streak、連続日数、月間集計、通知等も、個別工程として明示的に依頼されるまで実装しない。
+カレンダー、履歴画面、streak、連続日数、過去月切り替え、月間目標、通知等も、個別工程として明示的に依頼されるまで実装しない。

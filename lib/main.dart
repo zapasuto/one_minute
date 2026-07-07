@@ -16,14 +16,19 @@ Future<void> main() async {
   final activity = await activityStorage.loadActivity();
   final runningSession = await runningSessionStorage.loadRunningSession();
   final sessions = await sessionHistoryStorage.loadSessions();
+  final now = DateTime.now();
   final completedOneMinuteDates = SessionSummary.completedOneMinuteDates(
     sessions,
   );
   final comebackDates = SessionSummary.comebackDates(sessions);
-  final isComeback = SessionSummary.isComeback(sessions, DateTime.now());
+  final isComeback = SessionSummary.isComeback(sessions, now);
   final runningSessionIsComeback = runningSession == null
       ? false
       : SessionSummary.isComeback(sessions, runningSession.recordDate);
+  final monthlyExceededDuration = SessionSummary.monthlyExceededDuration(
+    sessions,
+    now,
+  );
   runApp(
     MyApp(
       activity: activity,
@@ -32,6 +37,8 @@ Future<void> main() async {
       comebackDates: comebackDates,
       isComeback: isComeback,
       runningSessionIsComeback: runningSessionIsComeback,
+      monthlyExceededDuration: monthlyExceededDuration,
+      summaryMonth: now,
     ),
   );
 }
@@ -45,6 +52,8 @@ class MyApp extends StatelessWidget {
     this.comebackDates = const {},
     this.isComeback = false,
     this.runningSessionIsComeback = false,
+    this.monthlyExceededDuration = Duration.zero,
+    this.summaryMonth,
     this.saveActivity,
     this.saveRunningSession,
     this.clearRunningSession,
@@ -57,6 +66,8 @@ class MyApp extends StatelessWidget {
   final Set<DateTime> comebackDates;
   final bool isComeback;
   final bool runningSessionIsComeback;
+  final Duration monthlyExceededDuration;
+  final DateTime? summaryMonth;
   final Future<void> Function(Activity activity)? saveActivity;
   final Future<void> Function(Session session)? saveRunningSession;
   final Future<void> Function()? clearRunningSession;
@@ -85,6 +96,8 @@ class MyApp extends StatelessWidget {
         completedOneMinuteDates: completedOneMinuteDates,
         comebackDates: comebackDates,
         isComeback: isComeback,
+        monthlyExceededDuration: monthlyExceededDuration,
+        summaryMonth: summaryMonth,
       );
     }
 
@@ -105,6 +118,8 @@ class MyApp extends StatelessWidget {
       initialSessionIsComeback: matchingSession == null
           ? false
           : runningSessionIsComeback,
+      monthlyExceededDuration: monthlyExceededDuration,
+      summaryMonth: summaryMonth,
     );
   }
 }
