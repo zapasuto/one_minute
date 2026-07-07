@@ -1,0 +1,347 @@
+# AGENTS.md
+
+このファイルは、このリポジトリ全体で作業するCodexエージェント向けの開発規約である。
+ユーザーから明示的な方針変更がない限り、ここに記載したプロダクト思想、データの意味、処理順序、禁止事項を守ること。
+
+## アプリ概要
+
+- アプリ名は「1分だけ！」。
+- Flutter / Dart製のAndroid・iOS向けアプリ。
+- 現在はログイン、アカウント、サーバーを使用しないローカルアプリ。
+- 一般的な習慣管理アプリではない。
+- 中心目的は「継続を管理すること」ではなく、「始められない人が行動を始める瞬間を助けること」。
+- ユーザーとの約束は「1分後には、やめていい」。最初から長時間の努力を要求しない。
+
+## プロダクトの中心思想
+
+- 1分行えば完全な成功として扱う。
+- 1分を超えた継続を強制しない。
+- 60秒到達後に「続けますか？」「もう少し頑張りますか？」と質問しない。
+- 60秒到達後はタイマーを止めず、自動的に「1分の先」のcount-upへ移る。
+- ユーザーが自分で「終了」を押すまで実経過時間を記録する。
+- 始められた事実を肯定し、できなかった日を責めない。
+- 未実施日は空白として扱い、達成した日だけを静かに残す。
+- 連続日数より、数日休んだ後でも再び始められることを大切にする。
+- ユーザー入力と判断要求を極力減らし、静かでシンプルなUIを保つ。
+
+## 絶対に守るUX禁止事項
+
+以下を実装・表示してはいけない。
+
+- missed dayへの×表示
+- 「失敗」という表示
+- 「未達成」を否定的ステータスとして見せること
+- 空のチェックボックスで未実施を示すこと
+- streakをヒーローUIにすること
+- 「○日連続！」を中心的報酬にすること
+- ランキング
+- SNS機能
+- coin
+- gacha
+- level
+- XP
+- AI chat
+- 長文日記
+- 1日1回制限
+- 今日達成済みであることを理由に「はじめる」を無効化すること
+- 過剰なゲーミフィケーション
+- 不安や罪悪感を利用する通知文言
+- 一般的な習慣化アプリへの無断の方向転換
+
+未実施日は何も付けない。達成した日だけに静かな肯定表現を置く。
+
+## 現在のコード構成と責務
+
+### Models
+
+- `lib/models/activity.dart`
+  - `Activity`は現在1件の活動を表す。
+  - 保持値は`id`、`name`、`createdAt`、`updatedAt`、`isActive`。
+  - 保存・集計・UI責務を持たない。
+- `lib/models/session.dart`
+  - `Session`は1回の活動を表す。
+  - 保持値は`id`、`activityId`、`startedAt`、`endedAt`。
+  - `elapsedDuration()`、`hasCompletedOneMinute()`、`exceededDuration()`、`recordDate`が時間と日付の意味を定義する。
+
+### Screens
+
+- `lib/screens/activity_edit_screen.dart`
+  - Activityの初回作成と活動名変更を兼用する。
+  - 入力値を`trim()`し、空なら保存しない。
+  - Activity保存完了後だけ`TimerScreen`へ進む。
+  - Activity名変更時も達成日Setと各保存コールバックを次画面へ引き継ぐ。
+- `lib/screens/timer_screen.dart`
+  - ready、60秒未満のrunning、60秒以上のrunning、resultを表示する。
+  - `Timer.periodic`は200ms周期のUI再描画にだけ使う。
+  - 実時間、保存、終了順序、即時達成日反映の既存仕様を維持する。
+
+### Services
+
+- `lib/services/activity_storage.dart`
+  - `SharedPreferencesAsync`で現在のActivity 1件を保存・復元する。
+- `lib/services/running_session_storage.dart`
+  - `SharedPreferencesAsync`で現在実行中のSession 1件を保存・復元・削除する。
+  - 保存するのは`id`、`activityId`、`startedAt`だけ。
+- `lib/services/session_history_storage.dart`
+  - `sqflite`で終了済みSession履歴を保存・読み込む。
+  - DBは`one_minute.db`、version 1、テーブルは`sessions`。
+  - カラムは`id`、`activity_id`、`started_at`、`ended_at`。
+  - 同一IDのretryは`ConflictAlgorithm.replace`で重複行にしない。
+- `lib/services/session_summary.dart`
+  - Session集合から派生情報を計算する純粋な集計処理。
+  - `SessionSummary.completedOneMinuteDates()`が1分達成日のSetを導出する。
+  - 永続化やUI責務を持たない。
+
+### Widgets
+
+- `lib/widgets/recent_completion_stamps.dart`
+  - 導出済み`completedOneMinuteDates`と外から渡された`today`を表示するだけ。
+  - Widget内部で`DateTime.now()`を呼ばない。
+  - 今日を含む直近7日を古い日から新しい日の順に表示する。
+
+### App startup
+
+- `lib/main.dart`はFlutter初期化後、Activity、running Session、終了済みSession履歴の順に読み込む。
+- 終了済み履歴は`SessionSummary.completedOneMinuteDates()`で達成日Setへ変換する。
+- DB読み込みエラーを空履歴に変換せず、そのまま伝播させる。
+- Activityが存在しない、または`isActive == false`なら`ActivityEditScreen`を表示する。
+- 有効なActivityがあれば`TimerScreen`を表示し、Activity IDが一致するrunning Sessionだけを復元する。
+
+## Sessionの絶対ルール
+
+- 59秒は1分達成ではない。
+- 60秒ちょうどで1分達成。
+- 60秒を超えても1分達成。
+- 実経過時間は`startedAt`と現在日時、または`endedAt`との差から計算する。
+- tick数を加減算して経過時間の真実にしてはいけない。
+- `Timer.periodic`はUI再描画のきっかけだけ。
+- running Sessionは`endedAt == null`。
+- 終了済みSessionは`endedAt != null`。
+- `exceededDuration`は`elapsedDuration - 60秒`で、負なら`Duration.zero`。
+- `recordDate`は`startedAt`の年月日。
+- 23:59開始、翌日終了でも開始日の記録にする。
+- 1分達成状態は終了済みSession履歴から導出する。
+- `completed` flagを`Session`へ追加しない。
+- `todayCompleted`を永続化しない。
+- stamp状態を永続化しない。
+- streak値を永続化しない。
+- 判定には既存の`Session.hasCompletedOneMinute()`と`Session.recordDate`を再利用する。
+- 同じ60秒判定や日付判定を別の場所へ重複実装しない。
+
+## 永続化ルール
+
+現在の保存先を理由なく変更しない。
+
+| 対象 | 保存先 | 保存内容 |
+| --- | --- | --- |
+| Activity | `SharedPreferencesAsync` | 現在のActivity 1件 |
+| running Session | `SharedPreferencesAsync` | `id`、`activityId`、`startedAt` |
+| completed Session history | SQLite / `sqflite` | `id`、`activity_id`、`started_at`、`ended_at` |
+| completed dates | 永続化しない | 履歴から`SessionSummary.completedOneMinuteDates()`で導出 |
+| 直近7日スタンプ | 永続化しない | `completedOneMinuteDates`を表示するだけ |
+
+- 達成フラグ、today状態、stamp状態、streak値を別途保存しない。
+- SQLite読み込みエラーを勝手に空履歴へ変換しない。
+- 「履歴0件」と「DB読み込み失敗」を同じ扱いにしない。
+- UI Widgetへ永続化責務を持たせない。
+- StorageへUI責務や集計責務を持たせない。
+
+## Session開始処理の固定順序
+
+1. `DateTime.now()`を1回取得する。
+2. 同じ`now`を`startedAt`に使用する。
+3. IDを`session-${now.microsecondsSinceEpoch}`で作る。
+4. running Sessionを永続化する。
+5. 保存成功後だけ画面上のrunning状態へ移る。
+6. その後にUI更新用`Timer.periodic`を開始する。
+7. 保存失敗時はready状態を維持し、再試行できるようにする。
+
+開始処理中は二重操作を防ぐ。復元SessionのIDや`startedAt`を作り直さない。
+
+## Session終了処理の固定順序
+
+1. 「終了」押下直後に`endedAt`を1回取得する。
+2. 同じrunning Sessionの`id`、`activityId`、`startedAt`でended Sessionを構築する。
+3. ended Sessionをcompleted Session historyへ保存する。
+4. running Session保存を削除する。
+5. 両方成功した場合だけresult状態へ移る。
+6. 1分以上なら`endedSession.recordDate`をローカル達成日Setへ追加する。
+7. 履歴保存失敗時はrunning Sessionを削除しない。
+8. running Session削除失敗時もrunning状態を維持する。
+9. 失敗時はUI更新を再開し、同じSession IDでretryできるようにする。
+
+終了処理の順番を理由なく変更しない。保存や削除にかかった時間を活動時間へ加算しない。
+
+## 現在のUI仕様
+
+### Ready: 今日未達成
+
+- Activity名
+- `1:00`
+- 「1分だけ。」
+- 「はじめる」
+- 「活動を変更」
+- 直近7日のスタンプ
+
+### Ready: 今日達成済み
+
+- Activity名
+- 「今日の1分は、もうできてる。」
+- `1:00`
+- 「もう1分だけ。」
+- 「はじめる」
+- 「活動を変更」
+- 直近7日のスタンプ
+
+今日達成済みでも「はじめる」を有効に保つ。
+
+### Running: 60秒未満
+
+- Activity名
+- 実経過時間から求めた残り時間
+- 「あとX秒。」
+- 「終了」
+
+### Running: 60秒以上
+
+- ✓
+- 「今日の1分、達成。」
+- `Session.exceededDuration()`による「1分の先」
+- 「終了」
+
+60秒到達時に確認Dialogを表示しない。自動でcount-up表示へ移る。
+
+### Result: 1分以上
+
+- 「今日は X分XX秒。」
+- 「1分のつもりだったのにね。」
+- 「おわる」
+
+### Result: 1分未満
+
+- 「今日は XX秒。」
+- 「始められた。それで十分。」
+- 「おわる」
+
+visible UIへfailure wordingや罪悪感を誘う文言を追加しない。
+
+## 直近7日スタンプの固定仕様
+
+- 今日を含む直近7日だけ。
+- 古い日から新しい日の順。
+- 7日を横一列、均等幅で表示する。
+- 曜日は日本語1文字の「月 火 水 木 金 土 日」。
+- 達成日のみ、Themeの`colorScheme`を使った丸い✓を表示する。
+- 未実施日は同じ大きさの空白にする。
+- ×、空チェックボックス、「未達成」、streakを表示しない。
+- `completedOneMinuteDates`を利用する。
+- `today`は外から渡し、Widget内部で年月日に正規化する。
+- Widget内部で`DateTime.now()`を使用しない。
+- 日付またぎ判定をWidget側で再実装しない。
+- `Session.recordDate`由来のSetを表示するだけにする。
+- ready状態だけに表示し、runningとresultには表示しない。
+
+## 開発エージェントの作業手順
+
+実装依頼を受けたら、次の順番で作業する。
+
+1. この`AGENTS.md`を読む。
+2. `git status`を確認する。
+3. 関連する既存コードとテストを調査する。
+4. 現在の実装事実と既存の未コミット変更を把握する。
+5. 指定工程のスコープと禁止事項を特定する。
+6. 必要最小限の変更計画を立てる。
+7. 指定範囲だけを実装する。
+8. 変更に関係する境界条件を保護するテストを追加・更新する。
+9. `git diff`をレビューし、無関係な変更がないか確認する。
+10. `git diff --check`を実行する。
+11. 可能なら`flutter analyze`を実行する。
+12. 可能なら`flutter test`を実行する。
+13. 実行結果、未実行、制約を正直に報告する。
+
+Flutterを実行できなかった場合、成功を推測してはいけない。
+このCodex環境ではGit PATH制約によりFlutterコマンドが失敗することがある。その場合は「実行できなかった」と明記する。
+Dart解析成功を`flutter analyze`成功として報告してはいけない。
+テストを実行していない場合、「テスト成功」と報告してはいけない。
+
+## Git安全ルール
+
+- Codexは`git commit`しない。
+- Codexは`git push`しない。
+- Codexは`git reset --hard`しない。
+- 既存変更を勝手に破棄、上書き、stashしない。
+- 無関係な変更を混ぜない。
+- ユーザー承認前に履歴を書き換えない。
+- `git add`と`git commit`はユーザー側の最終確認後に行う。
+- dirty worktreeでは既存差分をユーザーの変更として扱い、作業前後の差分を確認する。
+
+## スコープ管理
+
+- 工程で依頼されていない機能を先回り実装しない。
+- 「将来必要そう」は実装理由にならない。
+- 必要性を感じた場合は提案として報告し、実装は次工程の明示的な依頼まで待つ。
+- 例えばスタンプ工程で、カレンダー、履歴画面、streak、復帰、月間集計、通知を同時に追加しない。
+- 依存パッケージは指定または明確な必要性がない限り追加しない。
+- 既存モデルやDB schemaの意味を工程外で変更しない。
+
+## コード方針
+
+- 既存モデルが定義する意味を優先する。
+- 既存ヘルパーを再利用し、判定ロジックを重複させない。
+- UI、永続化、集計の責務を混ぜない。
+- 集計処理は可能な限り純粋関数にする。
+- `DateTime.now()`を純粋集計処理や日時注入済みWidgetへ入れない。
+- テスト可能性を維持する。
+- 境界条件は固定`DateTime`でテストする。
+- 不要なabstract class、Repository、DI container、Provider等を追加しない。
+- 現在の小規模アプリへClean Architecture等の過剰設計を持ち込まない。
+- YAGNIを優先する。
+
+## テスト方針
+
+変更内容に応じて、少なくとも次の境界を検討する。
+
+- 59秒
+- 60秒
+- 60秒超
+- running Session
+- ended Session
+- 同日重複
+- 日付またぎ
+- 月またぎ
+- 永続化失敗
+- retry
+- 再起動復元
+- 即時UI反映
+
+すべての工程で全項目を追加する必要はない。変更に関係する境界だけを追加する。
+既存テストを削除して通すこと、仕様に反して期待値を弱めることは禁止する。
+実時間で60秒待つテストは避け、固定日時や十分過去の`startedAt`を使う。
+
+現在のテストは以下の責務を含む。
+
+- `test/models/session_test.dart`: 59/60/61秒、実行中・終了済み、日付またぎ。
+- `test/services/session_summary_test.dart`: 達成日導出、同日重複、日付またぎ、running除外。
+- `test/widgets/recent_completion_stamps_test.dart`: 直近7日の順序、月またぎ、達成スタンプ、否定表示なし。
+- `test/widget_test.dart`: Activity、保存失敗、timer開始・終了、復元、履歴保存順序、即時達成反映等の画面連携。
+
+## 現在MVP外の機能
+
+ユーザーが明示的に方針変更するまで、以下を追加しない。
+
+- login
+- account
+- server
+- cloud sync
+- ads
+- payment
+- AI chat
+- SNS
+- ranking
+- coins
+- gacha
+- levels
+- XP
+- long diary
+
+カレンダー、履歴画面、streak、復帰判定、月間集計、通知等も、個別工程として明示的に依頼されるまで実装しない。
