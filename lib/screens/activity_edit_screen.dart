@@ -12,6 +12,7 @@ class ActivityEditScreen extends StatefulWidget {
     this.saveRunningSession,
     this.clearRunningSession,
     this.saveSessionHistory,
+    this.completedOneMinuteDates = const {},
   });
 
   final Activity? initialActivity;
@@ -19,6 +20,7 @@ class ActivityEditScreen extends StatefulWidget {
   final Future<void> Function(Session session)? saveRunningSession;
   final Future<void> Function()? clearRunningSession;
   final Future<void> Function(Session session)? saveSessionHistory;
+  final Set<DateTime> completedOneMinuteDates;
 
   @override
   State<ActivityEditScreen> createState() => _ActivityEditScreenState();
@@ -99,6 +101,7 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
             saveRunningSession: widget.saveRunningSession,
             clearRunningSession: widget.clearRunningSession,
             saveSessionHistory: widget.saveSessionHistory,
+            completedOneMinuteDates: widget.completedOneMinuteDates,
           ),
         ),
       );

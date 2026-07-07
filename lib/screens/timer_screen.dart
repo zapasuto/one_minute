@@ -16,6 +16,7 @@ class TimerScreen extends StatefulWidget {
     this.saveRunningSession,
     this.clearRunningSession,
     this.saveSessionHistory,
+    this.completedOneMinuteDates = const {},
   });
 
   final Activity activity;
@@ -24,6 +25,7 @@ class TimerScreen extends StatefulWidget {
   final Future<void> Function(Session session)? saveRunningSession;
   final Future<void> Function()? clearRunningSession;
   final Future<void> Function(Session session)? saveSessionHistory;
+  final Set<DateTime> completedOneMinuteDates;
 
   @override
   State<TimerScreen> createState() => _TimerScreenState();
@@ -34,6 +36,7 @@ class _TimerScreenState extends State<TimerScreen> {
 
   final _sessionHistoryStorage = SessionHistoryStorage();
   Session? _session;
+  late final Set<DateTime> _completedOneMinuteDates;
   Timer? _refreshTimer;
   bool _isStarting = false;
   bool _isFinishing = false;
@@ -44,6 +47,7 @@ class _TimerScreenState extends State<TimerScreen> {
   void initState() {
     super.initState();
     _session = widget.initialSession;
+    _completedOneMinuteDates = Set<DateTime>.of(widget.completedOneMinuteDates);
     if (_session != null) {
       _startRefreshTimer();
     }
@@ -145,6 +149,9 @@ class _TimerScreenState extends State<TimerScreen> {
       }
 
       setState(() {
+        if (endedSession.hasCompletedOneMinute(endedAt)) {
+          _completedOneMinuteDates.add(endedSession.recordDate);
+        }
         _session = endedSession;
         _isFinishing = false;
       });
@@ -186,6 +193,7 @@ class _TimerScreenState extends State<TimerScreen> {
           saveRunningSession: widget.saveRunningSession,
           clearRunningSession: widget.clearRunningSession,
           saveSessionHistory: widget.saveSessionHistory,
+          completedOneMinuteDates: _completedOneMinuteDates,
         ),
       ),
     );
@@ -241,13 +249,21 @@ class _TimerScreenState extends State<TimerScreen> {
   }
 
   Widget _buildReady() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final completedToday = _completedOneMinuteDates.contains(today);
+
     return _content(
       children: [
         Text(widget.activity.name),
+        if (completedToday) ...[
+          const SizedBox(height: 16),
+          const Text('今日の1分は、もうできてる。'),
+        ],
         const SizedBox(height: 32),
         Text('1:00', style: Theme.of(context).textTheme.displayLarge),
         const SizedBox(height: 16),
-        const Text('1分だけ。'),
+        Text(completedToday ? 'もう1分だけ。' : '1分だけ。'),
         const SizedBox(height: 32),
         FilledButton(
           onPressed: _isStarting ? null : _start,

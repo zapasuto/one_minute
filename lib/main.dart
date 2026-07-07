@@ -5,14 +5,27 @@ import 'package:one_minute/screens/activity_edit_screen.dart';
 import 'package:one_minute/screens/timer_screen.dart';
 import 'package:one_minute/services/activity_storage.dart';
 import 'package:one_minute/services/running_session_storage.dart';
+import 'package:one_minute/services/session_history_storage.dart';
+import 'package:one_minute/services/session_summary.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final activityStorage = ActivityStorage();
   final runningSessionStorage = RunningSessionStorage();
+  final sessionHistoryStorage = SessionHistoryStorage();
   final activity = await activityStorage.loadActivity();
   final runningSession = await runningSessionStorage.loadRunningSession();
-  runApp(MyApp(activity: activity, runningSession: runningSession));
+  final sessions = await sessionHistoryStorage.loadSessions();
+  final completedOneMinuteDates = SessionSummary.completedOneMinuteDates(
+    sessions,
+  );
+  runApp(
+    MyApp(
+      activity: activity,
+      runningSession: runningSession,
+      completedOneMinuteDates: completedOneMinuteDates,
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -20,6 +33,7 @@ class MyApp extends StatelessWidget {
     super.key,
     this.activity,
     this.runningSession,
+    this.completedOneMinuteDates = const {},
     this.saveActivity,
     this.saveRunningSession,
     this.clearRunningSession,
@@ -28,6 +42,7 @@ class MyApp extends StatelessWidget {
 
   final Activity? activity;
   final Session? runningSession;
+  final Set<DateTime> completedOneMinuteDates;
   final Future<void> Function(Activity activity)? saveActivity;
   final Future<void> Function(Session session)? saveRunningSession;
   final Future<void> Function()? clearRunningSession;
@@ -53,6 +68,7 @@ class MyApp extends StatelessWidget {
         saveRunningSession: saveRunningSession,
         clearRunningSession: clearRunningSession,
         saveSessionHistory: saveSessionHistory,
+        completedOneMinuteDates: completedOneMinuteDates,
       );
     }
 
@@ -67,6 +83,7 @@ class MyApp extends StatelessWidget {
       saveRunningSession: saveRunningSession,
       clearRunningSession: clearRunningSession,
       saveSessionHistory: saveSessionHistory,
+      completedOneMinuteDates: completedOneMinuteDates,
     );
   }
 }

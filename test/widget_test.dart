@@ -390,4 +390,110 @@ void main() {
     expect(historySession?.endedAt, isNotNull);
     expect(find.text('おわる'), findsOneWidget);
   });
+
+  testWidgets('今日が達成済みなら開始前の文言を静かに変更する', (WidgetTester tester) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MyApp(activity: activity, completedOneMinuteDates: {today}),
+    );
+
+    expect(find.text('今日の1分は、もうできてる。'), findsOneWidget);
+    expect(find.text('もう1分だけ。'), findsOneWidget);
+    expect(find.text('1分だけ。'), findsNothing);
+    expect(find.text('はじめる'), findsOneWidget);
+  });
+
+  testWidgets('今日が未達成なら既存の開始前文言を表示する', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        completedOneMinuteDates: {DateTime(2000, 1, 1)},
+      ),
+    );
+
+    expect(find.text('今日の1分は、もうできてる。'), findsNothing);
+    expect(find.text('1分だけ。'), findsOneWidget);
+    expect(find.text('もう1分だけ。'), findsNothing);
+  });
+
+  testWidgets('1分達成Sessionの終了後は再起動なしで達成済み表示になる', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final runningSession = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      endedAt: null,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        runningSession: runningSession,
+        saveSessionHistory: (session) async {},
+        clearRunningSession: () async {},
+      ),
+    );
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+    await tester.tap(find.text('おわる'));
+    await tester.pump();
+
+    expect(find.text('今日の1分は、もうできてる。'), findsOneWidget);
+    expect(find.text('もう1分だけ。'), findsOneWidget);
+  });
+
+  testWidgets('1分未満Sessionの終了後は達成済み表示にしない', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final runningSession = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(seconds: 10)),
+      endedAt: null,
+    );
+
+    await tester.pumpWidget(
+      MyApp(
+        activity: activity,
+        runningSession: runningSession,
+        saveSessionHistory: (session) async {},
+        clearRunningSession: () async {},
+      ),
+    );
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+    await tester.tap(find.text('おわる'));
+    await tester.pump();
+
+    expect(find.text('今日の1分は、もうできてる。'), findsNothing);
+    expect(find.text('1分だけ。'), findsOneWidget);
+  });
 }
