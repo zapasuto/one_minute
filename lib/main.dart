@@ -19,13 +19,19 @@ Future<void> main() async {
   final completedOneMinuteDates = SessionSummary.completedOneMinuteDates(
     sessions,
   );
+  final comebackDates = SessionSummary.comebackDates(sessions);
   final isComeback = SessionSummary.isComeback(sessions, DateTime.now());
+  final runningSessionIsComeback = runningSession == null
+      ? false
+      : SessionSummary.isComeback(sessions, runningSession.recordDate);
   runApp(
     MyApp(
       activity: activity,
       runningSession: runningSession,
       completedOneMinuteDates: completedOneMinuteDates,
+      comebackDates: comebackDates,
       isComeback: isComeback,
+      runningSessionIsComeback: runningSessionIsComeback,
     ),
   );
 }
@@ -36,7 +42,9 @@ class MyApp extends StatelessWidget {
     this.activity,
     this.runningSession,
     this.completedOneMinuteDates = const {},
+    this.comebackDates = const {},
     this.isComeback = false,
+    this.runningSessionIsComeback = false,
     this.saveActivity,
     this.saveRunningSession,
     this.clearRunningSession,
@@ -46,7 +54,9 @@ class MyApp extends StatelessWidget {
   final Activity? activity;
   final Session? runningSession;
   final Set<DateTime> completedOneMinuteDates;
+  final Set<DateTime> comebackDates;
   final bool isComeback;
+  final bool runningSessionIsComeback;
   final Future<void> Function(Activity activity)? saveActivity;
   final Future<void> Function(Session session)? saveRunningSession;
   final Future<void> Function()? clearRunningSession;
@@ -73,6 +83,7 @@ class MyApp extends StatelessWidget {
         clearRunningSession: clearRunningSession,
         saveSessionHistory: saveSessionHistory,
         completedOneMinuteDates: completedOneMinuteDates,
+        comebackDates: comebackDates,
         isComeback: isComeback,
       );
     }
@@ -89,7 +100,11 @@ class MyApp extends StatelessWidget {
       clearRunningSession: clearRunningSession,
       saveSessionHistory: saveSessionHistory,
       completedOneMinuteDates: completedOneMinuteDates,
+      comebackDates: comebackDates,
       isComeback: isComeback,
+      initialSessionIsComeback: matchingSession == null
+          ? false
+          : runningSessionIsComeback,
     );
   }
 }

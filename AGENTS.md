@@ -90,13 +90,14 @@
 - `lib/services/session_summary.dart`
   - Session集合から派生情報を計算する純粋な集計処理。
   - `SessionSummary.completedOneMinuteDates()`が1分達成日のSetを導出する。
+  - `SessionSummary.comebackDates()`が終了済みSessionの活動日から履歴上の復帰日Setを導出する。
   - `SessionSummary.isComeback()`が終了済みSessionの活動日から復帰状態を導出する。
   - 永続化やUI責務を持たない。
 
 ### Widgets
 
 - `lib/widgets/recent_completion_stamps.dart`
-  - 導出済み`completedOneMinuteDates`と外から渡された`today`を表示するだけ。
+  - 導出済み`completedOneMinuteDates`、`comebackDates`と外から渡された`today`を表示するだけ。
   - Widget内部で`DateTime.now()`を呼ばない。
   - 今日を含む直近7日を古い日から新しい日の順に表示する。
 
@@ -104,6 +105,7 @@
 
 - `lib/main.dart`はFlutter初期化後、Activity、running Session、終了済みSession履歴の順に読み込む。
 - 終了済み履歴は`SessionSummary.completedOneMinuteDates()`で達成日Setへ変換する。
+- 終了済み履歴は`SessionSummary.comebackDates()`で復帰日Setへ変換する。
 - 同じ終了済み履歴と外から渡したtodayから`SessionSummary.isComeback()`で復帰状態を導出する。
 - DB読み込みエラーを空履歴に変換せず、そのまま伝播させる。
 - Activityが存在しない、または`isActive == false`なら`ActivityEditScreen`を表示する。
@@ -140,7 +142,8 @@
 | running Session | `SharedPreferencesAsync` | `id`、`activityId`、`startedAt` |
 | completed Session history | SQLite / `sqflite` | `id`、`activity_id`、`started_at`、`ended_at` |
 | completed dates | 永続化しない | 履歴から`SessionSummary.completedOneMinuteDates()`で導出 |
-| 直近7日スタンプ | 永続化しない | `completedOneMinuteDates`を表示するだけ |
+| comeback dates | 永続化しない | 履歴から`SessionSummary.comebackDates()`で導出 |
+| 直近7日スタンプ | 永続化しない | `completedOneMinuteDates`と`comebackDates`を表示するだけ |
 
 - 達成フラグ、today状態、stamp状態、streak値を別途保存しない。
 - SQLite読み込みエラーを勝手に空履歴へ変換しない。
@@ -236,6 +239,9 @@ visible UIへfailure wordingや罪悪感を誘う文言を追加しない。
 - 7日を横一列、均等幅で表示する。
 - 曜日は日本語1文字の「月 火 水 木 金 土 日」。
 - 達成日のみ、Themeの`colorScheme`を使った丸い✓を表示する。
+- 1分達成日かつ復帰日なら、同じ丸い形で控えめなMaterialのreplay iconを表示する。
+- 復帰日でも1分未達成なら空白のままにする。
+- 表示優先順位は「未達成なら空白、通常達成なら✓、達成かつ復帰なら復帰スタンプ」。
 - 未実施日は同じ大きさの空白にする。
 - ×、空チェックボックス、「未達成」、streakを表示しない。
 - `completedOneMinuteDates`を利用する。
@@ -257,7 +263,9 @@ visible UIへfailure wordingや罪悪感を誘う文言を追加しない。
 - 昨日が最後の活動日なら復帰ではなく、一昨日以前なら復帰。
 - 履歴0件、running Sessionだけ、todayのSessionだけなら復帰ではない。
 - 復帰時はready状態のActivity名付近へ通常のTextで「おかえり。」と表示する。
-- Dialog、アニメーション、祝福演出、特別な復帰スタンプを追加しない。
+- 復帰スタンプは「復帰日」と「1分達成日」の積集合だけに表示し、状態を永続化しない。
+- 復帰しただけ、または復帰日に1分未満で終了しただけでは復帰スタンプを表示しない。
+- Dialog、アニメーション、祝福演出を追加しない。
 - runningとresultには表示しない。
 - Activity編集経由でも導出済み復帰状態を引き継ぐ。
 
@@ -341,8 +349,8 @@ Dart解析成功を`flutter analyze`成功として報告してはいけない�
 現在のテストは以下の責務を含む。
 
 - `test/models/session_test.dart`: 59/60/61秒、実行中・終了済み、日付またぎ。
-- `test/services/session_summary_test.dart`: 達成日導出、復帰判定、同日重複、日付またぎ、running除外。
-- `test/widgets/recent_completion_stamps_test.dart`: 直近7日の順序、月またぎ、達成スタンプ、否定表示なし。
+- `test/services/session_summary_test.dart`: 達成日・復帰日導出、復帰判定、同日重複、日付またぎ、running除外。
+- `test/widgets/recent_completion_stamps_test.dart`: 直近7日の順序、月またぎ、通常・復帰スタンプ、否定表示なし。
 - `test/widget_test.dart`: Activity、保存失敗、timer開始・終了、復元、履歴保存順序、即時達成反映等の画面連携。
 
 ## 現在MVP外の機能
@@ -364,4 +372,4 @@ Dart解析成功を`flutter analyze`成功として報告してはいけない�
 - XP
 - long diary
 
-カレンダー、履歴画面、streak、特別な復帰スタンプ、月間集計、通知等も、個別工程として明示的に依頼されるまで実装しない。
+カレンダー、履歴画面、streak、連続日数、月間集計、通知等も、個別工程として明示的に依頼されるまで実装しない。

@@ -1,6 +1,13 @@
 import 'package:one_minute/models/session.dart';
 
 class SessionSummary {
+  static Set<DateTime> activityDates(Iterable<Session> sessions) {
+    return {
+      for (final session in sessions)
+        if (session.endedAt != null) session.recordDate,
+    };
+  }
+
   static Set<DateTime> completedOneMinuteDates(Iterable<Session> sessions) {
     final completedDates = <DateTime>{};
 
@@ -18,34 +25,44 @@ class SessionSummary {
     return completedDates;
   }
 
-  static bool isComeback(Iterable<Session> sessions, DateTime today) {
-    final normalizedToday = DateTime(today.year, today.month, today.day);
-    final activityDates = <DateTime>{};
+  static Set<DateTime> comebackDates(Iterable<Session> sessions) {
+    final sortedActivityDates = activityDates(sessions).toList()..sort();
+    final dates = <DateTime>{};
 
-    for (final session in sessions) {
-      if (session.endedAt == null) {
-        continue;
-      }
-
-      final activityDate = session.recordDate;
-      if (activityDate.isBefore(normalizedToday)) {
-        activityDates.add(activityDate);
+    for (var index = 1; index < sortedActivityDates.length; index++) {
+      final previousDate = sortedActivityDates[index - 1];
+      final currentDate = sortedActivityDates[index];
+      if (_hasBlankDayBetween(previousDate, currentDate)) {
+        dates.add(currentDate);
       }
     }
 
-    if (activityDates.isEmpty) {
+    return dates;
+  }
+
+  static bool isComeback(Iterable<Session> sessions, DateTime today) {
+    final normalizedToday = DateTime(today.year, today.month, today.day);
+    final previousActivityDates = activityDates(
+      sessions,
+    ).where((date) => date.isBefore(normalizedToday));
+
+    if (previousActivityDates.isEmpty) {
       return false;
     }
 
-    final lastActivityDate = activityDates.reduce(
+    final lastActivityDate = previousActivityDates.reduce(
       (latest, date) => date.isAfter(latest) ? date : latest,
     );
-    final comebackThreshold = DateTime(
-      normalizedToday.year,
-      normalizedToday.month,
-      normalizedToday.day - 2,
-    );
 
-    return !lastActivityDate.isAfter(comebackThreshold);
+    return _hasBlankDayBetween(lastActivityDate, normalizedToday);
+  }
+
+  static bool _hasBlankDayBetween(DateTime previousDate, DateTime nextDate) {
+    final dayAfterPrevious = DateTime(
+      previousDate.year,
+      previousDate.month,
+      previousDate.day + 1,
+    );
+    return nextDate.isAfter(dayAfterPrevious);
   }
 }

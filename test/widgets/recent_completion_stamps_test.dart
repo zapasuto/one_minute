@@ -6,11 +6,13 @@ void main() {
   Widget buildStamps({
     required DateTime today,
     Set<DateTime> completedOneMinuteDates = const {},
+    Set<DateTime> comebackDates = const {},
   }) {
     return MaterialApp(
       home: Scaffold(
         body: RecentCompletionStamps(
           completedOneMinuteDates: completedOneMinuteDates,
+          comebackDates: comebackDates,
           today: today,
         ),
       ),
@@ -56,6 +58,45 @@ void main() {
     expect(find.text('未達成'), findsNothing);
     expect(find.text('失敗'), findsNothing);
     expect(find.byKey(RecentCompletionStamps.stampKey), findsNothing);
+  });
+
+  testWidgets('復帰日でも1分未達成ならスタンプを表示しない', (tester) async {
+    await tester.pumpWidget(
+      buildStamps(
+        today: DateTime(2026, 7, 7),
+        comebackDates: {DateTime(2026, 7, 7)},
+      ),
+    );
+
+    expect(find.byKey(RecentCompletionStamps.stampKey), findsNothing);
+    expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsNothing);
+  });
+
+  testWidgets('通常達成日には通常のチェックスタンプを表示する', (tester) async {
+    await tester.pumpWidget(
+      buildStamps(
+        today: DateTime(2026, 7, 7),
+        completedOneMinuteDates: {DateTime(2026, 7, 7)},
+      ),
+    );
+
+    expect(find.byKey(RecentCompletionStamps.normalStampKey), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsNothing);
+  });
+
+  testWidgets('1分達成かつ復帰日には復帰スタンプを優先する', (tester) async {
+    await tester.pumpWidget(
+      buildStamps(
+        today: DateTime(2026, 7, 7),
+        completedOneMinuteDates: {DateTime(2026, 7, 7)},
+        comebackDates: {DateTime(2026, 7, 7)},
+      ),
+    );
+
+    expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.normalStampKey), findsNothing);
+    expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsNothing);
   });
 
   testWidgets('月をまたいでも直近7日を古い日から表示する', (tester) async {

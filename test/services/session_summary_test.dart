@@ -99,6 +99,149 @@ void main() {
     });
   });
 
+  group('SessionSummary.comebackDates', () {
+    test('履歴0件なら空Setを返す', () {
+      expect(SessionSummary.comebackDates(const []), isEmpty);
+    });
+
+    test('running Sessionは無視する', () {
+      final session = Session(
+        id: 'session-1',
+        activityId: 'activity-1',
+        startedAt: DateTime(2026, 7, 5, 10),
+        endedAt: null,
+      );
+
+      expect(SessionSummary.comebackDates([session]), isEmpty);
+    });
+
+    test('最初の活動日は復帰日にしない', () {
+      final session = endedSession(
+        id: 'session-1',
+        startedAt: DateTime(2026, 7, 1, 10),
+        duration: const Duration(minutes: 2),
+      );
+
+      expect(SessionSummary.comebackDates([session]), isEmpty);
+    });
+
+    test('連続する活動日は復帰日にしない', () {
+      final sessions = [
+        endedSession(
+          id: 'session-1',
+          startedAt: DateTime(2026, 7, 1, 10),
+          duration: const Duration(minutes: 2),
+        ),
+        endedSession(
+          id: 'session-2',
+          startedAt: DateTime(2026, 7, 2, 10),
+          duration: const Duration(minutes: 2),
+        ),
+      ];
+
+      expect(SessionSummary.comebackDates(sessions), isEmpty);
+    });
+
+    test('1日空白を挟んだ活動日を復帰日にする', () {
+      final sessions = [
+        endedSession(
+          id: 'session-1',
+          startedAt: DateTime(2026, 7, 1, 10),
+          duration: const Duration(minutes: 2),
+        ),
+        endedSession(
+          id: 'session-2',
+          startedAt: DateTime(2026, 7, 3, 10),
+          duration: const Duration(minutes: 2),
+        ),
+      ];
+
+      expect(SessionSummary.comebackDates(sessions), {DateTime(2026, 7, 3)});
+    });
+
+    test('複数の復帰日を導出する', () {
+      final activityDays = [1, 2, 5, 7];
+      final sessions = [
+        for (final day in activityDays)
+          endedSession(
+            id: 'session-$day',
+            startedAt: DateTime(2026, 7, day, 10),
+            duration: const Duration(minutes: 2),
+          ),
+      ];
+
+      expect(SessionSummary.comebackDates(sessions), {
+        DateTime(2026, 7, 5),
+        DateTime(2026, 7, 7),
+      });
+    });
+
+    test('1分未満Sessionも活動日の並びに含める', () {
+      final sessions = [
+        endedSession(
+          id: 'session-1',
+          startedAt: DateTime(2026, 7, 1, 10),
+          duration: const Duration(minutes: 2),
+        ),
+        endedSession(
+          id: 'session-2',
+          startedAt: DateTime(2026, 7, 5, 10),
+          duration: const Duration(seconds: 10),
+        ),
+        endedSession(
+          id: 'session-3',
+          startedAt: DateTime(2026, 7, 6, 10),
+          duration: const Duration(minutes: 2),
+        ),
+      ];
+
+      expect(SessionSummary.comebackDates(sessions), {DateTime(2026, 7, 5)});
+    });
+
+    test('同日複数Sessionを1活動日として扱う', () {
+      final sessions = [
+        endedSession(
+          id: 'session-1',
+          startedAt: DateTime(2026, 7, 1, 10),
+          duration: const Duration(minutes: 2),
+        ),
+        endedSession(
+          id: 'session-2',
+          startedAt: DateTime(2026, 7, 5, 8),
+          duration: const Duration(seconds: 10),
+        ),
+        endedSession(
+          id: 'session-3',
+          startedAt: DateTime(2026, 7, 5, 20),
+          duration: const Duration(minutes: 2),
+        ),
+      ];
+
+      expect(SessionSummary.comebackDates(sessions), {DateTime(2026, 7, 5)});
+    });
+
+    test('日付またぎSessionはrecordDateを使う', () {
+      final sessions = [
+        endedSession(
+          id: 'session-1',
+          startedAt: DateTime(2026, 7, 1, 10),
+          duration: const Duration(minutes: 2),
+        ),
+        endedSession(
+          id: 'session-2',
+          startedAt: DateTime(2026, 7, 5, 23, 59),
+          duration: const Duration(minutes: 3),
+        ),
+      ];
+
+      expect(SessionSummary.comebackDates(sessions), {DateTime(2026, 7, 5)});
+      expect(
+        SessionSummary.comebackDates(sessions),
+        isNot(contains(DateTime(2026, 7, 6))),
+      );
+    });
+  });
+
   group('SessionSummary.isComeback', () {
     final today = DateTime(2026, 7, 7);
 

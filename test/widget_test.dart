@@ -91,6 +91,8 @@ void main() {
   });
 
   testWidgets('既存Activityの名前を変更してTimerScreenへ戻る', (WidgetTester tester) async {
+    final now = DateTime.now();
+    final previousDay = DateTime(now.year, now.month, now.day - 1);
     final createdAt = DateTime(2026, 7, 1, 9);
     final previousUpdatedAt = DateTime(2026, 7, 2, 10);
     final existingActivity = Activity(
@@ -105,6 +107,8 @@ void main() {
     await tester.pumpWidget(
       MyApp(
         activity: existingActivity,
+        completedOneMinuteDates: {previousDay},
+        comebackDates: {previousDay},
         isComeback: true,
         saveActivity: (activity) async {
           savedActivity = activity;
@@ -135,6 +139,7 @@ void main() {
     expect(find.text('おかえり。'), findsOneWidget);
     expect(find.text('1:00'), findsOneWidget);
     expect(find.text('1分だけ。'), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsOneWidget);
   });
 
   testWidgets('実行中Sessionを保存してからタイマーを開始する', (WidgetTester tester) async {
@@ -301,12 +306,20 @@ void main() {
       updatedAt: DateTime(2026, 7, 7),
       isActive: true,
     );
+    final runningSession = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      endedAt: null,
+    );
     var clearCallCount = 0;
 
     await tester.pumpWidget(
       MyApp(
         activity: activity,
-        saveRunningSession: (session) async {},
+        runningSession: runningSession,
+        isComeback: true,
+        runningSessionIsComeback: true,
         saveSessionHistory: (session) async {
           throw Exception('history save failed');
         },
@@ -315,8 +328,6 @@ void main() {
         },
       ),
     );
-    await tester.tap(find.text('はじめる'));
-    await tester.pump();
     await tester.tap(find.text('終了'));
     await tester.pump();
 
@@ -324,6 +335,7 @@ void main() {
     expect(find.text('タイマーを終了できませんでした。もう一度お試しください。'), findsOneWidget);
     expect(find.text('終了'), findsOneWidget);
     expect(find.text('おわる'), findsNothing);
+    expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -336,25 +348,32 @@ void main() {
       updatedAt: DateTime(2026, 7, 7),
       isActive: true,
     );
+    final runningSession = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+      endedAt: null,
+    );
 
     await tester.pumpWidget(
       MyApp(
         activity: activity,
-        saveRunningSession: (session) async {},
+        runningSession: runningSession,
+        isComeback: true,
+        runningSessionIsComeback: true,
         saveSessionHistory: (session) async {},
         clearRunningSession: () async {
           throw Exception('clear failed');
         },
       ),
     );
-    await tester.tap(find.text('はじめる'));
-    await tester.pump();
     await tester.tap(find.text('終了'));
     await tester.pump();
 
     expect(find.text('タイマーを終了できませんでした。もう一度お試しください。'), findsOneWidget);
     expect(find.text('終了'), findsOneWidget);
     expect(find.text('おわる'), findsNothing);
+    expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -409,6 +428,7 @@ void main() {
       MyApp(
         activity: activity,
         completedOneMinuteDates: {today},
+        comebackDates: {today},
         isComeback: true,
       ),
     );
@@ -420,6 +440,7 @@ void main() {
     expect(find.text('はじめる'), findsOneWidget);
     expect(find.text('この7日'), findsOneWidget);
     expect(find.byKey(RecentCompletionStamps.stampKey), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsOneWidget);
   });
 
   testWidgets('今日が未達成なら既存の開始前文言を表示する', (WidgetTester tester) async {
@@ -444,6 +465,25 @@ void main() {
     expect(find.text('もう1分だけ。'), findsNothing);
     expect(find.text('この7日'), findsOneWidget);
     expect(find.byKey(RecentCompletionStamps.stampKey), findsNothing);
+  });
+
+  testWidgets('通常の達成日は既存のチェックスタンプを表示する', (WidgetTester tester) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MyApp(activity: activity, completedOneMinuteDates: {today}),
+    );
+
+    expect(find.byKey(RecentCompletionStamps.normalStampKey), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsNothing);
   });
 
   testWidgets('復帰時は開始前画面にだけおかえりを表示する', (WidgetTester tester) async {
@@ -493,6 +533,8 @@ void main() {
       MyApp(
         activity: activity,
         runningSession: runningSession,
+        isComeback: true,
+        runningSessionIsComeback: true,
         saveSessionHistory: (session) async {},
         clearRunningSession: () async {},
       ),
@@ -505,6 +547,8 @@ void main() {
     expect(find.text('今日の1分は、もうできてる。'), findsOneWidget);
     expect(find.text('もう1分だけ。'), findsOneWidget);
     expect(find.byKey(RecentCompletionStamps.stampKey), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsOneWidget);
+    expect(find.byKey(RecentCompletionStamps.normalStampKey), findsNothing);
   });
 
   testWidgets('1分未満Sessionの終了後は達成済み表示にしない', (WidgetTester tester) async {
@@ -526,6 +570,8 @@ void main() {
       MyApp(
         activity: activity,
         runningSession: runningSession,
+        isComeback: true,
+        runningSessionIsComeback: true,
         saveSessionHistory: (session) async {},
         clearRunningSession: () async {},
       ),
@@ -538,5 +584,6 @@ void main() {
     expect(find.text('今日の1分は、もうできてる。'), findsNothing);
     expect(find.text('1分だけ。'), findsOneWidget);
     expect(find.byKey(RecentCompletionStamps.stampKey), findsNothing);
+    expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsNothing);
   });
 }

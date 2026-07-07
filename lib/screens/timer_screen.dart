@@ -18,7 +18,9 @@ class TimerScreen extends StatefulWidget {
     this.clearRunningSession,
     this.saveSessionHistory,
     this.completedOneMinuteDates = const {},
+    this.comebackDates = const {},
     this.isComeback = false,
+    this.initialSessionIsComeback = false,
   });
 
   final Activity activity;
@@ -28,7 +30,9 @@ class TimerScreen extends StatefulWidget {
   final Future<void> Function()? clearRunningSession;
   final Future<void> Function(Session session)? saveSessionHistory;
   final Set<DateTime> completedOneMinuteDates;
+  final Set<DateTime> comebackDates;
   final bool isComeback;
+  final bool initialSessionIsComeback;
 
   @override
   State<TimerScreen> createState() => _TimerScreenState();
@@ -40,6 +44,8 @@ class _TimerScreenState extends State<TimerScreen> {
   final _sessionHistoryStorage = SessionHistoryStorage();
   Session? _session;
   late final Set<DateTime> _completedOneMinuteDates;
+  late final Set<DateTime> _comebackDates;
+  bool _currentSessionIsComeback = false;
   Timer? _refreshTimer;
   bool _isStarting = false;
   bool _isFinishing = false;
@@ -51,6 +57,10 @@ class _TimerScreenState extends State<TimerScreen> {
     super.initState();
     _session = widget.initialSession;
     _completedOneMinuteDates = Set<DateTime>.of(widget.completedOneMinuteDates);
+    _comebackDates = Set<DateTime>.of(widget.comebackDates);
+    _currentSessionIsComeback = _session == null
+        ? false
+        : widget.initialSessionIsComeback;
     if (_session != null) {
       _startRefreshTimer();
     }
@@ -101,6 +111,7 @@ class _TimerScreenState extends State<TimerScreen> {
 
       setState(() {
         _session = session;
+        _currentSessionIsComeback = widget.isComeback;
         _isStarting = false;
       });
       _startRefreshTimer();
@@ -154,6 +165,9 @@ class _TimerScreenState extends State<TimerScreen> {
       setState(() {
         if (endedSession.hasCompletedOneMinute(endedAt)) {
           _completedOneMinuteDates.add(endedSession.recordDate);
+          if (_currentSessionIsComeback) {
+            _comebackDates.add(endedSession.recordDate);
+          }
         }
         _session = endedSession;
         _isFinishing = false;
@@ -177,6 +191,7 @@ class _TimerScreenState extends State<TimerScreen> {
 
     setState(() {
       _session = null;
+      _currentSessionIsComeback = false;
       _startError = null;
       _finishError = null;
       _isStarting = false;
@@ -197,6 +212,7 @@ class _TimerScreenState extends State<TimerScreen> {
           clearRunningSession: widget.clearRunningSession,
           saveSessionHistory: widget.saveSessionHistory,
           completedOneMinuteDates: _completedOneMinuteDates,
+          comebackDates: _comebackDates,
           isComeback: widget.isComeback,
         ),
       ),
@@ -290,6 +306,7 @@ class _TimerScreenState extends State<TimerScreen> {
         const SizedBox(height: 24),
         RecentCompletionStamps(
           completedOneMinuteDates: _completedOneMinuteDates,
+          comebackDates: _comebackDates,
           today: today,
         ),
       ],

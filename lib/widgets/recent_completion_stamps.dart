@@ -4,14 +4,18 @@ class RecentCompletionStamps extends StatelessWidget {
   const RecentCompletionStamps({
     super.key,
     required this.completedOneMinuteDates,
+    required this.comebackDates,
     required this.today,
   });
 
   static const stampKey = Key('recent-completion-stamp');
+  static const normalStampKey = Key('normal-completion-stamp');
+  static const comebackStampKey = Key('comeback-completion-stamp');
   static const _stampSize = 28.0;
   static const _weekdayLabels = ['月', '火', '水', '木', '金', '土', '日'];
 
   final Set<DateTime> completedOneMinuteDates;
+  final Set<DateTime> comebackDates;
   final DateTime today;
 
   @override
@@ -42,6 +46,7 @@ class RecentCompletionStamps extends StatelessWidget {
 
   Widget _buildDay(BuildContext context, DateTime date) {
     final completed = completedOneMinuteDates.contains(date);
+    final comeback = comebackDates.contains(date);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -49,25 +54,36 @@ class RecentCompletionStamps extends StatelessWidget {
         Text(_weekdayLabels[date.weekday - 1]),
         const SizedBox(height: 6),
         completed
-            ? Container(
-                key: stampKey,
-                width: _stampSize,
-                height: _stampSize,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.check,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-              )
+            ? _buildStamp(context, comeback: comeback)
             : const SizedBox(width: _stampSize, height: _stampSize),
         const SizedBox(height: 6),
         Text('${date.day}'),
       ],
+    );
+  }
+
+  Widget _buildStamp(BuildContext context, {required bool comeback}) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      key: stampKey,
+      width: _stampSize,
+      height: _stampSize,
+      decoration: BoxDecoration(
+        color: comeback
+            ? colorScheme.secondaryContainer
+            : colorScheme.primaryContainer,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        comeback ? Icons.replay_rounded : Icons.check,
+        key: comeback ? comebackStampKey : normalStampKey,
+        size: 18,
+        color: comeback
+            ? colorScheme.onSecondaryContainer
+            : colorScheme.onPrimaryContainer,
+      ),
     );
   }
 }

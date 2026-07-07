@@ -13,6 +13,7 @@ class ActivityEditScreen extends StatefulWidget {
     this.clearRunningSession,
     this.saveSessionHistory,
     this.completedOneMinuteDates = const {},
+    this.comebackDates = const {},
     this.isComeback = false,
   });
 
@@ -22,6 +23,7 @@ class ActivityEditScreen extends StatefulWidget {
   final Future<void> Function()? clearRunningSession;
   final Future<void> Function(Session session)? saveSessionHistory;
   final Set<DateTime> completedOneMinuteDates;
+  final Set<DateTime> comebackDates;
   final bool isComeback;
 
   @override
@@ -104,6 +106,7 @@ class _ActivityEditScreenState extends State<ActivityEditScreen> {
             clearRunningSession: widget.clearRunningSession,
             saveSessionHistory: widget.saveSessionHistory,
             completedOneMinuteDates: widget.completedOneMinuteDates,
+            comebackDates: widget.comebackDates,
             isComeback: widget.isComeback,
           ),
         ),
