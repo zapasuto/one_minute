@@ -12,6 +12,13 @@
 - 中心目的は「継続を管理すること」ではなく、「始められない人が行動を始める瞬間を助けること」。
 - ユーザーとの約束は「1分後には、やめていい」。最初から長時間の努力を要求しない。
 
+## 正式platform identifier
+
+- Android applicationIdは`com.zapasuto.oneminute`。
+- Android namespaceは`com.zapasuto.oneminute`。
+- iOS Bundle Identifierは`com.zapasuto.oneminute`。
+- これらはプロダクトオーナー決定済みの正式値であり、独断で変更しない。
+
 ## プロダクトの中心思想
 
 - 1分行えば完全な成功として扱う。

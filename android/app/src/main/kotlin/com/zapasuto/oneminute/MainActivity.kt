@@ -1,4 +1,4 @@
-package com.example.one_minute
+package com.zapasuto.oneminute
 
 import io.flutter.embedding.android.FlutterActivity
 
