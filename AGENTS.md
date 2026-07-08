@@ -19,6 +19,12 @@
 - iOS Bundle Identifierは`com.zapasuto.oneminute`。
 - これらはプロダクトオーナー決定済みの正式値であり、独断で変更しない。
 
+## Privacy / Support contact
+
+- Privacy / Support contactは`zapasuto@gmail.com`。
+- Privacy Policyの記載はcurrent production data flowとplatform backup behaviorに一致させる。
+- public Privacy Policy URLは推測で作らない。
+
 ## プロダクトの中心思想
 
 - 1分行えば完全な成功として扱う。

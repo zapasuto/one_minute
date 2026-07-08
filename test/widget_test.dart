@@ -10,6 +10,18 @@ import 'package:one_minute/utils/duration_formatter.dart';
 import 'package:one_minute/widgets/recent_completion_stamps.dart';
 
 void main() {
+  Future<void> tapReadyControlTwice(WidgetTester tester, String label) async {
+    final finder = find.text(label);
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    expect(finder, findsOneWidget);
+
+    final tapLocation = tester.getCenter(finder);
+    await tester.tapAt(tapLocation);
+    await tester.tapAt(tapLocation);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('保存済みActivityがない場合は入力画面を表示する', (WidgetTester tester) async {
     await tester.pumpWidget(const MyApp());
 
@@ -234,22 +246,66 @@ void main() {
     );
 
     await tester.pumpWidget(MyApp(activity: activity));
-    await tester.tap(find.text('通知を設定'));
-    await tester.tap(find.text('通知を設定'));
-    await tester.pumpAndSettle();
+    await tapReadyControlTwice(tester, '通知を設定');
     expect(find.text('通知を受け取る'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('1:00'), findsOneWidget);
 
-    await tester.tap(find.text('活動を変更'));
-    await tester.tap(find.text('活動を変更'));
-    await tester.pumpAndSettle();
+    await tapReadyControlTwice(tester, '活動を変更');
     expect(find.text('何を1分だけする？'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
+    expect(find.text('1:00'), findsOneWidget);
+
+    await tapReadyControlTwice(tester, 'このアプリについて');
+    expect(find.text('zapasuto@gmail.com'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('1:00'), findsOneWidget);
+  });
+
+  testWidgets('開始前画面からこのアプリについてとPrivacy Policyへ進んで戻れる', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(MyApp(activity: activity));
+
+    expect(find.text('このアプリについて'), findsOneWidget);
+    await tester.tap(find.text('このアプリについて'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1分だけ！'), findsWidgets);
+    expect(find.text('プライバシーポリシー'), findsOneWidget);
+    expect(find.text('お問い合わせ'), findsOneWidget);
+    expect(find.text('zapasuto@gmail.com'), findsOneWidget);
+
+    await tester.tap(find.text('プライバシーポリシー'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('利用者のプライバシーを大切にします'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('運営者のサーバー'),
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.textContaining('運営者のサーバー'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('お問い合わせ'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('読書'), findsOneWidget);
     expect(find.text('1:00'), findsOneWidget);
   });
 
@@ -307,7 +363,7 @@ void main() {
     expect(find.text('通知設定を変更できませんでした。もう一度お試しください。'), findsOneWidget);
   });
 
-  testWidgets('runningとresult画面には通知設定導線を表示しない', (tester) async {
+  testWidgets('runningとresult画面には補助導線を表示しない', (tester) async {
     final activity = Activity(
       id: 'temporary-activity',
       name: '読書',
@@ -332,10 +388,12 @@ void main() {
     );
 
     expect(find.text('通知を設定'), findsNothing);
+    expect(find.text('このアプリについて'), findsNothing);
     await tester.tap(find.text('終了'));
     await tester.pump();
     expect(find.text('おわる'), findsOneWidget);
     expect(find.text('通知を設定'), findsNothing);
+    expect(find.text('このアプリについて'), findsNothing);
   });
 
   testWidgets('小さい表示領域でも開始前画面をスクロールして確認できる', (WidgetTester tester) async {
@@ -369,13 +427,19 @@ void main() {
     final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
     expect(scrollable.position.maxScrollExtent, greaterThan(0));
 
-    await tester.drag(
-      find.byType(SingleChildScrollView),
-      const Offset(0, -200),
+    await tester.scrollUntilVisible(
+      find.text('このアプリについて'),
+      100,
+      scrollable: find.byType(Scrollable),
     );
-    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('「1分だけ」のつもりで、今月1時間2分続けました。'),
+      100,
+      scrollable: find.byType(Scrollable),
+    );
 
     expect(tester.takeException(), isNull);
+    expect(find.text('このアプリについて'), findsOneWidget);
     expect(find.text('「1分だけ」のつもりで、今月1時間2分続けました。'), findsOneWidget);
   });
 
@@ -416,6 +480,7 @@ void main() {
     );
     expect(find.text('終了'), findsOneWidget);
     expect(find.text('活動を変更'), findsNothing);
+    expect(find.text('このアプリについて'), findsNothing);
     expect(find.textContaining('「1分だけ」のつもりで、今月'), findsNothing);
 
     await tester.tap(find.text('終了'));

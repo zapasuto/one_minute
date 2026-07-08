@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:one_minute/models/activity.dart';
 import 'package:one_minute/models/notification_settings.dart';
 import 'package:one_minute/models/session.dart';
+import 'package:one_minute/screens/about_screen.dart';
 import 'package:one_minute/screens/activity_edit_screen.dart';
 import 'package:one_minute/screens/notification_settings_screen.dart';
 import 'package:one_minute/services/running_session_storage.dart';
@@ -327,6 +328,27 @@ class _TimerScreenState extends State<TimerScreen> {
     }
   }
 
+  Future<void> _openAbout() async {
+    if (_isNavigating) {
+      return;
+    }
+    setState(() {
+      _isNavigating = true;
+    });
+
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (context) => const AboutScreen()),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isNavigating = false;
+        });
+      }
+    }
+  }
+
   String _formatTimer(Duration duration) {
     final totalSeconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
     final minutes = totalSeconds ~/ 60;
@@ -431,6 +453,10 @@ class _TimerScreenState extends State<TimerScreen> {
         TextButton(
           onPressed: _isNavigating ? null : _openNotificationSettings,
           child: const Text('通知を設定'),
+        ),
+        TextButton(
+          onPressed: _isNavigating ? null : _openAbout,
+          child: const Text('このアプリについて'),
         ),
         const SizedBox(height: 24),
         RecentCompletionStamps(
