@@ -285,6 +285,7 @@ void main() {
 
     expect(find.text('1分だけ！'), findsWidgets);
     expect(find.text('プライバシーポリシー'), findsOneWidget);
+    expect(find.text('Webで開く'), findsOneWidget);
     expect(find.text('お問い合わせ'), findsOneWidget);
     expect(find.text('zapasuto@gmail.com'), findsOneWidget);
 

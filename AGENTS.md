@@ -23,7 +23,9 @@
 
 - Privacy / Support contactは`zapasuto@gmail.com`。
 - Privacy Policyの記載はcurrent production data flowとplatform backup behaviorに一致させる。
-- public Privacy Policy URLは推測で作らない。
+- Public Privacy Policy URLは`https://zapasuto.github.io/one_minute/privacy-policy.html`。
+- Public Privacy Policy URLは正式決定済みの値であり、独断で変更しない。
+- 公開用Privacy Policyを開く導線は外部ブラウザを使用し、アプリ内のlocal Privacy Policy本文も維持する。
 
 ## プロダクトの中心思想
 

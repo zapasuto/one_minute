@@ -26,6 +26,17 @@ void main() {
   }
 
   group('Privacy Policy content', () {
+    test('public Privacy Policy URLは正式URLと一致する', () {
+      expect(
+        PrivacyPolicyContent.publicUrl,
+        'https://zapasuto.github.io/one_minute/privacy-policy.html',
+      );
+      expect(
+        PrivacyPolicyContent.publicUri,
+        Uri.parse('https://zapasuto.github.io/one_minute/privacy-policy.html'),
+      );
+    });
+
     test('app内Policyに重要な確定情報とprivacy claimを含める', () {
       final text = appPolicyText();
 

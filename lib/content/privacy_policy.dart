@@ -17,6 +17,9 @@ class PrivacyPolicyContent {
   static const title = 'プライバシーポリシー';
   static const contactEmail = 'zapasuto@gmail.com';
   static const effectiveDate = '2026年7月8日';
+  static const publicUrl =
+      'https://zapasuto.github.io/one_minute/privacy-policy.html';
+  static final publicUri = Uri.parse(publicUrl);
 
   static const intro = '「1分だけ！」（以下「本アプリ」）は、利用者のプライバシーを大切にします。';
 
