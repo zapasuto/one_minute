@@ -173,6 +173,7 @@
 | comeback dates | 永続化しない | 履歴から`SessionSummary.comebackDates()`で導出 |
 | monthly exceeded duration | 永続化しない | 履歴から`SessionSummary.monthlyExceededDuration()`で導出 |
 | 直近7日スタンプ | 永続化しない | `completedOneMinuteDates`と`comebackDates`を表示するだけ |
+| 「これまで」calendar state | 永続化しない | 終了済みSession履歴から月・日ごとの表示状態を導出 |
 | notification settings | `SharedPreferencesAsync` | `enabled`、`hour`、`minute` |
 
 - 達成フラグ、today状態、stamp状態、streak値を別途保存しない。
@@ -316,6 +317,21 @@ visible UIへfailure wordingや罪悪感を誘う文言を追加しない。
 - 履歴保存とrunning Session削除の両方が成功した後だけ、対象月のローカル値へ即時加算する。
 - Activity編集経由でも対象月と月間値を引き継ぐ。
 - 過去月切り替え、目標、グラフ、ランキング等を同時に追加しない。
+
+## 「これまで」月間calendarの固定仕様
+
+- 「これまで」は過去の活動を責めずに静かに振り返るための月間calendar機能名。
+- calendar stateは終了済みSession履歴から導出し、専用の永続化を追加しない。
+- running Sessionは無視する。
+- 日付は`Session.recordDate`を使い、日付またぎSessionは開始日の記録にする。
+- 1分未満の終了済みSessionは復帰判定上の活動日として扱うが、calendar上のvisible stampはblankにする。
+- 1分達成日は通常stamp、1分達成かつ復帰日は復帰stampとして扱う。
+- missed dayの×、失敗、未達成、completion rate、streak、missed countを表示しない。
+- calendarの移動可能範囲は、最古の終了済みSessionの月から現在月まで。
+- 履歴が空なら現在月だけを対象にする。
+- future monthへ移動できる仕様にしない。
+- future dateに異常な履歴があっても、達成・復帰stampとして表示しない。
+- 月間「1分の先」は`SessionSummary.monthlyExceededDuration()`を再利用し、calendar側で同じ集計を重複実装しない。
 
 ## ローカル通知の固定仕様
 
