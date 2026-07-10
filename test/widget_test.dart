@@ -6,16 +6,46 @@ import 'package:one_minute/main.dart';
 import 'package:one_minute/models/activity.dart';
 import 'package:one_minute/models/notification_settings.dart';
 import 'package:one_minute/models/session.dart';
+import 'package:one_minute/screens/timer_screen.dart';
 import 'package:one_minute/utils/duration_formatter.dart';
 import 'package:one_minute/widgets/recent_completion_stamps.dart';
 
 void main() {
-  Future<void> tapReadyControlTwice(WidgetTester tester, String label) async {
+  Finder menuButton() {
+    return find.byTooltip('メニュー');
+  }
+
+  Future<void> openMenu(WidgetTester tester) async {
+    expect(menuButton(), findsOneWidget);
+    await tester.tap(menuButton());
+    await tester.pumpAndSettle();
+    expect(find.text('メニュー'), findsOneWidget);
+  }
+
+  Future<void> tapMenuRow(WidgetTester tester, String label) async {
+    final finder = find.text(label);
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    expect(finder, findsOneWidget);
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapMenuRowTwice(WidgetTester tester, String label) async {
     final finder = find.text(label);
     await tester.ensureVisible(finder);
     await tester.pump();
     expect(finder, findsOneWidget);
 
+    final tapLocation = tester.getCenter(finder);
+    await tester.tapAt(tapLocation);
+    await tester.tapAt(tapLocation);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapReadyMenuTwice(WidgetTester tester) async {
+    final finder = menuButton();
+    expect(finder, findsOneWidget);
     final tapLocation = tester.getCenter(finder);
     await tester.tapAt(tapLocation);
     await tester.tapAt(tapLocation);
@@ -89,6 +119,126 @@ void main() {
     expect(find.text('1分だけ。'), findsOneWidget);
   });
 
+  testWidgets('開始前画面は右上メニューiconを表示しdirect actionを表示しない', (
+    WidgetTester tester,
+  ) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(MyApp(activity: activity));
+
+    expect(menuButton(), findsOneWidget);
+    expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
+    expect(find.text('活動を変更'), findsNothing);
+    expect(find.text('通知を設定'), findsNothing);
+    expect(find.text('このアプリについて'), findsNothing);
+    expect(find.text('はじめる'), findsOneWidget);
+
+    final menuRect = tester.getRect(menuButton());
+    final screenSize = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(menuRect.center.dx, greaterThan(screenSize.width * 0.8));
+    expect(menuRect.center.dy, lessThan(screenSize.height * 0.2));
+  });
+
+  testWidgets('今日達成済みの開始前画面にもメニューiconがあり開始は有効', (WidgetTester tester) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MyApp(activity: activity, completedOneMinuteDates: {today}),
+    );
+
+    expect(menuButton(), findsOneWidget);
+    expect(find.text('今日の1分は、もうできてる。'), findsOneWidget);
+    expect(find.text('もう1分だけ。'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    expect(find.text('活動を変更'), findsNothing);
+    expect(find.text('通知を設定'), findsNothing);
+    expect(find.text('このアプリについて'), findsNothing);
+  });
+
+  testWidgets('メニューは正式順序で4項目と現在Activity名を表示する', (WidgetTester tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(MyApp(activity: activity));
+    await openMenu(tester);
+
+    expect(find.text('メニュー'), findsOneWidget);
+    expect(find.text('これまで'), findsOneWidget);
+    expect(find.text('活動'), findsOneWidget);
+    expect(find.text('読書'), findsOneWidget);
+    expect(find.text('通知'), findsOneWidget);
+    expect(find.text('このアプリについて'), findsOneWidget);
+
+    expect(
+      tester.getTopLeft(find.text('これまで')).dy,
+      lessThan(tester.getTopLeft(find.text('活動')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('活動')).dy,
+      lessThan(tester.getTopLeft(find.text('通知')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('通知')).dy,
+      lessThan(tester.getTopLeft(find.text('このアプリについて')).dy),
+    );
+  });
+
+  testWidgets('メニューからTimerScreenの履歴をHistoryScreenへ渡す', (tester) async {
+    final now = DateTime.now();
+    final previousMonthSession = Session(
+      id: 'previous-month-session',
+      activityId: 'temporary-activity',
+      startedAt: DateTime(now.year, now.month - 1, 10, 9),
+      endedAt: DateTime(now.year, now.month - 1, 10, 9, 5),
+    );
+    final previousMonth = previousMonthSession.recordDate;
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MyApp(activity: activity, sessionHistory: [previousMonthSession]),
+    );
+    await openMenu(tester);
+    await tapMenuRow(tester, 'これまで');
+
+    expect(find.text('これまで'), findsOneWidget);
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.chevron_left));
+    await tester.pump();
+
+    expect(
+      find.text('${previousMonth.year}年${previousMonth.month}月'),
+      findsOneWidget,
+    );
+    expect(find.text('「1分だけ」のつもりで、4分続けました。'), findsOneWidget);
+  });
+
   testWidgets('Activityの保存失敗時は入力画面にエラーを表示する', (WidgetTester tester) async {
     await tester.pumpWidget(
       MyApp(
@@ -139,9 +289,11 @@ void main() {
       ),
     );
 
-    expect(find.text('活動を変更'), findsOneWidget);
-    await tester.tap(find.text('活動を変更'));
-    await tester.pumpAndSettle();
+    expect(find.text('活動を変更'), findsNothing);
+    await openMenu(tester);
+    expect(find.text('活動'), findsOneWidget);
+    expect(find.text('筋トレ'), findsOneWidget);
+    await tapMenuRow(tester, '活動');
 
     final textField = tester.widget<TextField>(find.byType(TextField));
     expect(textField.controller?.text, '筋トレ');
@@ -158,6 +310,12 @@ void main() {
       isFalse,
     );
     expect(savedActivity?.isActive, existingActivity.isActive);
+    expect(find.text('メニュー'), findsOneWidget);
+    expect(find.text('読書'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     expect(find.text('読書'), findsOneWidget);
     expect(find.text('おかえり。'), findsOneWidget);
     expect(find.text('1:00'), findsOneWidget);
@@ -165,8 +323,8 @@ void main() {
     expect(find.text('「1分だけ」のつもりで、今月5分40秒続けました。'), findsOneWidget);
     expect(find.byKey(RecentCompletionStamps.comebackStampKey), findsOneWidget);
 
-    await tester.tap(find.text('通知を設定'));
-    await tester.pumpAndSettle();
+    await openMenu(tester);
+    await tapMenuRow(tester, '通知');
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     expect(find.text('06:45'), findsOneWidget);
   });
@@ -181,9 +339,13 @@ void main() {
     );
 
     await tester.pumpWidget(MyApp(activity: activity));
-    await tester.tap(find.text('活動を変更'));
-    await tester.pumpAndSettle();
+    await openMenu(tester);
+    await tapMenuRow(tester, '活動');
     expect(find.text('何を1分だけする？'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('メニュー'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -213,8 +375,8 @@ void main() {
         },
       ),
     );
-    await tester.tap(find.text('活動を変更'));
-    await tester.pumpAndSettle();
+    await openMenu(tester);
+    await tapMenuRow(tester, '活動');
     await tester.enterText(find.byType(TextField), '英語');
     await tester.tap(find.text('決定'));
     await tester.tap(find.text('決定'));
@@ -233,10 +395,14 @@ void main() {
     saveCompleter.complete();
     await tester.pumpAndSettle();
     expect(find.text('英語'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.text('1:00'), findsOneWidget);
   });
 
   testWidgets('readyの画面遷移を高速連打しても二重pushしない', (tester) async {
+    final now = DateTime.now();
     final activity = Activity(
       id: 'temporary-activity',
       name: '読書',
@@ -246,22 +412,41 @@ void main() {
     );
 
     await tester.pumpWidget(MyApp(activity: activity));
-    await tapReadyControlTwice(tester, '通知を設定');
+    await tapReadyMenuTwice(tester);
+    expect(find.text('メニュー'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('1:00'), findsOneWidget);
+
+    await openMenu(tester);
+    await tapMenuRowTwice(tester, 'これまで');
+    expect(find.text('${now.year}年${now.month}月'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('メニュー'), findsOneWidget);
+
+    await tapMenuRowTwice(tester, '通知');
     expect(find.text('通知を受け取る'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('1:00'), findsOneWidget);
+    expect(find.text('メニュー'), findsOneWidget);
 
-    await tapReadyControlTwice(tester, '活動を変更');
+    await tapMenuRowTwice(tester, '活動');
     expect(find.text('何を1分だけする？'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('1:00'), findsOneWidget);
+    expect(find.text('メニュー'), findsOneWidget);
 
-    await tapReadyControlTwice(tester, 'このアプリについて');
+    await tapMenuRowTwice(tester, 'このアプリについて');
     expect(find.text('zapasuto@gmail.com'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('メニュー'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -279,9 +464,9 @@ void main() {
 
     await tester.pumpWidget(MyApp(activity: activity));
 
-    expect(find.text('このアプリについて'), findsOneWidget);
-    await tester.tap(find.text('このアプリについて'));
-    await tester.pumpAndSettle();
+    expect(find.text('このアプリについて'), findsNothing);
+    await openMenu(tester);
+    await tapMenuRow(tester, 'このアプリについて');
 
     expect(find.text('1分だけ！'), findsWidgets);
     expect(find.text('プライバシーポリシー'), findsOneWidget);
@@ -307,6 +492,11 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('読書'), findsOneWidget);
+    expect(find.text('メニュー'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('読書'), findsOneWidget);
     expect(find.text('1:00'), findsOneWidget);
   });
 
@@ -321,13 +511,17 @@ void main() {
 
     await tester.pumpWidget(MyApp(activity: activity));
 
-    expect(find.text('通知を設定'), findsOneWidget);
-    await tester.tap(find.text('通知を設定'));
-    await tester.pumpAndSettle();
+    expect(find.text('通知を設定'), findsNothing);
+    await openMenu(tester);
+    await tapMenuRow(tester, '通知');
 
     expect(find.text('通知を受け取る'), findsOneWidget);
     expect(find.text('21:00'), findsOneWidget);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('メニュー'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -359,8 +553,8 @@ void main() {
     expect(find.text('1:00'), findsOneWidget);
     expect(find.text('通知設定を変更できませんでした。もう一度お試しください。'), findsNothing);
 
-    await tester.tap(find.text('通知を設定'));
-    await tester.pumpAndSettle();
+    await openMenu(tester);
+    await tapMenuRow(tester, '通知');
     expect(find.text('通知設定を変更できませんでした。もう一度お試しください。'), findsOneWidget);
   });
 
@@ -388,11 +582,15 @@ void main() {
       ),
     );
 
+    expect(menuButton(), findsNothing);
+    expect(find.text('活動を変更'), findsNothing);
     expect(find.text('通知を設定'), findsNothing);
     expect(find.text('このアプリについて'), findsNothing);
     await tester.tap(find.text('終了'));
     await tester.pump();
     expect(find.text('おわる'), findsOneWidget);
+    expect(menuButton(), findsNothing);
+    expect(find.text('活動を変更'), findsNothing);
     expect(find.text('通知を設定'), findsNothing);
     expect(find.text('このアプリについて'), findsNothing);
   });
@@ -425,14 +623,19 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
+    expect(menuButton(), findsOneWidget);
+    final menuRect = tester.getRect(menuButton());
+    expect(menuRect.right, greaterThan(500));
+    expect(menuRect.top, lessThan(100));
+    await tester.tap(menuButton());
+    await tester.pumpAndSettle();
+    expect(find.text('メニュー'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
     expect(scrollable.position.maxScrollExtent, greaterThan(0));
 
-    await tester.scrollUntilVisible(
-      find.text('このアプリについて'),
-      100,
-      scrollable: find.byType(Scrollable),
-    );
     await tester.scrollUntilVisible(
       find.text('「1分だけ」のつもりで、今月1時間2分続けました。'),
       100,
@@ -440,8 +643,55 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.text('このアプリについて'), findsOneWidget);
+    expect(find.text('活動を変更'), findsNothing);
+    expect(find.text('通知を設定'), findsNothing);
+    expect(find.text('このアプリについて'), findsNothing);
     expect(find.text('「1分だけ」のつもりで、今月1時間2分続けました。'), findsOneWidget);
+  });
+
+  testWidgets('text scaling 2.0でもready menuとMenuを操作できる', (tester) async {
+    tester.view.physicalSize = const Size(600, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: 'とても長い活動名でも静かに表示する読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) {
+          return MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          );
+        },
+        home: TimerScreen(activity: activity),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(menuButton(), findsOneWidget);
+    await tester.tap(menuButton());
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('メニュー'), findsOneWidget);
+    expect(find.text('これまで'), findsOneWidget);
+    expect(find.text('活動'), findsOneWidget);
+    expect(find.text('通知'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('このアプリについて'),
+      100,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.text('このアプリについて'), findsOneWidget);
   });
 
   testWidgets('実行中Sessionを保存してからタイマーを開始する', (WidgetTester tester) async {
@@ -481,7 +731,9 @@ void main() {
     );
     expect(find.text('終了'), findsOneWidget);
     expect(find.text('活動を変更'), findsNothing);
+    expect(find.text('通知を設定'), findsNothing);
     expect(find.text('このアプリについて'), findsNothing);
+    expect(menuButton(), findsNothing);
     expect(find.textContaining('「1分だけ」のつもりで、今月'), findsNothing);
 
     await tester.tap(find.text('終了'));
@@ -567,6 +819,7 @@ void main() {
     expect(find.text('今日の1分、達成。'), findsOneWidget);
     expect(find.text('はじめる'), findsNothing);
     expect(find.text('活動を変更'), findsNothing);
+    expect(menuButton(), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -592,7 +845,8 @@ void main() {
 
     expect(find.text('1:00'), findsOneWidget);
     expect(find.text('はじめる'), findsOneWidget);
-    expect(find.text('活動を変更'), findsOneWidget);
+    expect(menuButton(), findsOneWidget);
+    expect(find.text('活動を変更'), findsNothing);
     expect(find.text('今日の1分、達成。'), findsNothing);
     expect(find.textContaining('「1分だけ」のつもりで、今月'), findsNothing);
   });

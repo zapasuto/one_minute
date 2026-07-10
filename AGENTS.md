@@ -218,8 +218,6 @@
 - `1:00`
 - 「1分だけ。」
 - 「はじめる」
-- 「活動を変更」
-- 「通知を設定」
 - 直近7日のスタンプ
 - 0秒より大きい場合だけ、今月の「1分の先」を示す補助文
 
@@ -231,12 +229,23 @@
 - `1:00`
 - 「もう1分だけ。」
 - 「はじめる」
-- 「活動を変更」
-- 「通知を設定」
 - 直近7日のスタンプ
 - 0秒より大きい場合だけ、今月の「1分の先」を示す補助文
 
 今日達成済みでも「はじめる」を有効に保つ。
+
+### Ready secondary navigation
+
+- readyのprimary actionは「はじめる」。
+- secondary navigationはready右上のmore/menu iconから開く。
+- iconの意味とtooltipは「メニュー」。
+- mixed secondary hubなのでgear/settings metaphorは使わない。
+- ready本文に「活動を変更」「通知を設定」「このアプリについて」のdirect actionを表示しない。
+- menu iconはrunningとresultには表示しない。
+- Menu screenの項目順は「これまで」「活動」「通知」「このアプリについて」。
+- Menuは既存のHistory、Activity edit、Notification settings、About flowを開く。
+- Activity editの保存責務は既存Activity edit flowだけが持ち、MenuやTimerScreenで重複保存しない。
+- Activity名変更はMenuとreadyへ即時反映する。
 
 ### Running: 60秒未満
 

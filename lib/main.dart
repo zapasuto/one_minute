@@ -50,6 +50,7 @@ Future<void> main() async {
       runningSession: runningSession,
       completedOneMinuteDates: completedOneMinuteDates,
       comebackDates: comebackDates,
+      sessionHistory: sessions,
       isComeback: isComeback,
       runningSessionIsComeback: runningSessionIsComeback,
       monthlyExceededDuration: monthlyExceededDuration,
@@ -71,6 +72,7 @@ class MyApp extends StatelessWidget {
     this.runningSession,
     this.completedOneMinuteDates = const {},
     this.comebackDates = const {},
+    this.sessionHistory = const [],
     this.isComeback = false,
     this.runningSessionIsComeback = false,
     this.monthlyExceededDuration = Duration.zero,
@@ -91,6 +93,7 @@ class MyApp extends StatelessWidget {
   final Session? runningSession;
   final Set<DateTime> completedOneMinuteDates;
   final Set<DateTime> comebackDates;
+  final List<Session> sessionHistory;
   final bool isComeback;
   final bool runningSessionIsComeback;
   final Duration monthlyExceededDuration;
@@ -130,6 +133,7 @@ class MyApp extends StatelessWidget {
         saveSessionHistory: saveSessionHistory,
         completedOneMinuteDates: completedOneMinuteDates,
         comebackDates: comebackDates,
+        sessionHistory: sessionHistory,
         isComeback: isComeback,
         monthlyExceededDuration: monthlyExceededDuration,
         summaryMonth: summaryMonth,
@@ -155,6 +159,7 @@ class MyApp extends StatelessWidget {
       saveSessionHistory: saveSessionHistory,
       completedOneMinuteDates: completedOneMinuteDates,
       comebackDates: comebackDates,
+      sessionHistory: sessionHistory,
       isComeback: isComeback,
       initialSessionIsComeback: matchingSession == null
           ? false
