@@ -247,6 +247,17 @@
 - Activity editの保存責務は既存Activity edit flowだけが持ち、MenuやTimerScreenで重複保存しない。
 - Activity名変更はMenuとreadyへ即時反映する。
 
+### Motion / navigation animation
+
+- 通常のapp内screen navigationは`MaterialPageRoute`によるplatform標準Material transitionを使う。
+- bounce、scale、decorativeなcustom page transitionを追加しない。
+- TimerScreen内の大きなview phase変更だけ、短いfade-only motionで柔らかく切り替える。
+- Timerのelapsed tickや表示秒数の更新ではmotionを再発火させない。
+- motionはSession開始、終了、保存、削除、rollbackの順序やtimingを遅延・変更しない。
+- TimerScreenのcustom motionはplatformの`disableAnimations`設定を尊重する。
+- Historyの月切り替えはcustom animationを追加せず、通常のrebuildのままにする。
+- motion ruleとしてhapticsやsoundを追加しない。
+
 ### Running: 60秒未満
 
 - Activity名
@@ -348,7 +359,7 @@ visible UIへfailure wordingや罪悪感を誘う文言を追加しない。
 - 前月・次月操作は最古の終了済みSession月から現在月までの範囲に制限する。
 - blank dayは日付数字だけを表示し、dot、dash、empty checkbox等を追加しない。
 - 「1分の先」の補助文は0秒なら表示せず、表示する場合は`「1分だけ」のつもりで、{時間}続けました。`を使う。
-- 「これまで」画面をready導線へ接続する実装詳細は、正式なnavigation工程まで追加しない。
+- 「これまで」画面はready右上のMenu screenから開く。
 
 ## ローカル通知の固定仕様
 
