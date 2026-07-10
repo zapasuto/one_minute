@@ -375,6 +375,50 @@ visible UIへfailure wordingや罪悪感を誘う文言を追加しない。
 - 通知失敗をSession履歴、Timer、達成・復帰・月間集計へ波及させない。
 - 通知設定への導線はready状態だけに表示し、runningとresultには表示しない。
 
+## Git / Pull Request / CI workflow
+
+### Feature development
+
+- 新しいfeatureまたは独立した実装工程は、原則として`main`から`stage-*` branchを作成して実施する。
+- feature workを`main`へ直接commitしない。
+- branch上で実装、review、可能なlocal validationを行う。
+- 作業単位が完了したら、指定されたbranchへ通常pushする。
+- 通常workflowでforce pushを使用しない。
+- rebaseやamendは、ユーザーの明示指示なしに行わない。
+
+### Pull Request
+
+- `stage-*` branchは`main`向けPull Requestで統合する。
+- Pull Request作成後は、GitHub上のactual diffとchanged filesをreview対象とする。
+- review修正は同じfeature branchへ追加commitし、通常pushする。
+- review修正push後はPull RequestとGitHub Actions CIが更新される前提で確認する。
+- mergeはユーザーの明示承認後だけ行う。
+- Codexは独断でPull Requestをmergeしない。
+
+### GitHub Actions CI
+
+- 現在のCI workflowは`.github/workflows/flutter-ci.yml`である。
+- CIは`flutter pub get`、`flutter analyze`、`flutter test`、`flutter build apk --debug`、`flutter build apk --release`、`flutter build appbundle --release`を検証する。
+- 同じcommitについてCIがgreenの場合、これらはGitHub Actions結果を正式な自動検証結果として扱う。
+- CIがgreenの同じcommitについて、人間へ毎回`flutter analyze`、`flutter test`、Android buildの再実行やlog copyを要求しない。
+- Codexが実装中にlocal validationを実行できる場合は、必要に応じて実行してよい。
+- Codex local環境制約でFlutter build等を実行できない場合、成功を推測してはいけない。未実行または失敗として正直に報告し、必要ならPull Request CI結果を待つ。
+- CI failureを無視しない。scope外の環境変更で無理に通そうとせず、actual CI logを確認して原因を特定する。
+
+### CIとmanual validationの境界
+
+- green CIはstatic analysis、automated tests、Android debug build、Android release APK build、Android release App Bundle buildの自動検証である。
+- green CIだけでは、実機上の見た目、animationの体感、tap feel、native notification firing、external browser launch、Android OS interaction、Google Play Console上の挙動を最終保証しない。
+- manual validationは毎工程で機械的に要求しない。
+- native、visual、subjectiveなriskがある工程だけ、Pixel 8 emulatorまたは実機でのmanual validationを検討する。
+
+### Release artifact
+
+- 現在のCIにおけるrelease APK / release App Bundle build成功は、Android release buildabilityのvalidationである。
+- CI build artifactをGoogle Playへ提出する正式signed artifactとして扱わない。
+- 正式なPlay upload keyとsigning設定はStage 19で扱う。
+- Stage 19完了までは、CI artifactを正式提出物として扱わない。
+
 ## 開発エージェントの作業手順
 
 実装依頼を受けたら、次の順番で作業する。
@@ -400,13 +444,14 @@ Dart解析成功を`flutter analyze`成功として報告してはいけない�
 
 ## Git安全ルール
 
-- Codexは`git commit`しない。
-- Codexは`git push`しない。
+- Codexはユーザーの明示指示なしに`git commit`しない。
+- Codexはユーザーの明示指示なしに`git push`しない。
 - Codexは`git reset --hard`しない。
+- Codexはユーザーの明示指示なしにforce push、rebase、amend、mergeを行わない。
 - 既存変更を勝手に破棄、上書き、stashしない。
 - 無関係な変更を混ぜない。
 - ユーザー承認前に履歴を書き換えない。
-- `git add`と`git commit`はユーザー側の最終確認後に行う。
+- `git add`と`git commit`はユーザーの明示指示または承認後に行う。
 - dirty worktreeでは既存差分をユーザーの変更として扱い、作業前後の差分を確認する。
 
 ## スコープ管理
