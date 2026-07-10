@@ -52,8 +52,53 @@ jobs:
       - name: Build debug APK
         run: flutter build apk --debug
 
+      - name: Prepare CI release signing
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # CI-only ephemeral signing key for release buildability validation.
+          # This is not the Google Play upload key.
+          ci_keystore="$RUNNER_TEMP/one-minute-ci-upload-keystore.jks"
+          ci_key_properties="$GITHUB_WORKSPACE/android/key.properties"
+          ci_signing_password="$(
+            python3 - <<'PY'
+import secrets
+import string
+
+alphabet = string.ascii_letters + string.digits
+print(''.join(secrets.choice(alphabet) for _ in range(48)))
+PY
+          )"
+
+          keytool -genkeypair \
+            -keystore "$ci_keystore" \
+            -storetype JKS \
+            -storepass "$ci_signing_password" \
+            -keypass "$ci_signing_password" \
+            -alias upload \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=one_minute CI,O=CI,C=JP" \
+            -noprompt
+
+          {
+            printf 'storePassword=%s\n' "$ci_signing_password"
+            printf 'keyPassword=%s\n' "$ci_signing_password"
+            printf 'keyAlias=upload\n'
+            printf 'storeFile=%s\n' "$ci_keystore"
+          } > "$ci_key_properties"
+
       - name: Build release APK
         run: flutter build apk --release
 
       - name: Build release App Bundle
         run: flutter build appbundle --release
+
+      - name: Clean up CI release signing
+        if: always()
+        shell: bash
+        run: |
+          rm -f android/key.properties
+          rm -f "$RUNNER_TEMP/one-minute-ci-upload-keystore.jks"
