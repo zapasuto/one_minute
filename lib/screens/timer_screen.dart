@@ -385,7 +385,14 @@ class _TimerScreenState extends State<TimerScreen> {
                     return FadeTransition(opacity: animation, child: child);
                   },
                   layoutBuilder: (currentChild, previousChildren) {
-                    return currentChild ?? const SizedBox.shrink();
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        for (final child in previousChildren)
+                          IgnorePointer(child: ExcludeSemantics(child: child)),
+                        ?currentChild,
+                      ],
+                    );
                   },
                   child: Center(
                     key: _phaseKey(phase),
