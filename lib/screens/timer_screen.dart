@@ -10,6 +10,8 @@ import 'package:one_minute/services/session_history_storage.dart';
 import 'package:one_minute/utils/duration_formatter.dart';
 import 'package:one_minute/widgets/recent_completion_stamps.dart';
 
+enum _TimerViewPhase { ready, runningCountdown, runningExceeded, result }
+
 class TimerScreen extends StatefulWidget {
   const TimerScreen({
     super.key,
@@ -62,6 +64,8 @@ class TimerScreen extends StatefulWidget {
 
 class _TimerScreenState extends State<TimerScreen> {
   static const _oneMinute = Duration(minutes: 1);
+  static const _phaseSwitcherKey = Key('timer-phase-switcher');
+  static const _phaseFadeDuration = Duration(milliseconds: 180);
 
   final _sessionHistoryStorage = SessionHistoryStorage();
   late Activity _activity;
@@ -321,9 +325,32 @@ class _TimerScreenState extends State<TimerScreen> {
         Duration.microsecondsPerSecond;
   }
 
+  _TimerViewPhase _viewPhase(Session? session, DateTime now) {
+    if (session == null) {
+      return _TimerViewPhase.ready;
+    }
+
+    if (session.endedAt != null) {
+      return _TimerViewPhase.result;
+    }
+
+    return session.hasCompletedOneMinute(now)
+        ? _TimerViewPhase.runningExceeded
+        : _TimerViewPhase.runningCountdown;
+  }
+
+  Key _phaseKey(_TimerViewPhase phase) {
+    return ValueKey<String>('timer-phase-${phase.name}');
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = _session;
+    final now = DateTime.now();
+    final phase = _viewPhase(session, now);
+    final switchDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : _phaseFadeDuration;
 
     return Scaffold(
       appBar: AppBar(
@@ -349,12 +376,36 @@ class _TimerScreenState extends State<TimerScreen> {
               padding: const EdgeInsets.all(pagePadding),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: minimumContentHeight),
-                child: Center(
-                  child: session == null
-                      ? _buildReady()
-                      : session.endedAt != null
-                      ? _buildResult(session)
-                      : _buildRunning(session),
+                child: AnimatedSwitcher(
+                  key: _phaseSwitcherKey,
+                  duration: switchDuration,
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeOut,
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(opacity: animation, child: child);
+                  },
+                  layoutBuilder: (currentChild, previousChildren) {
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        for (final child in previousChildren)
+                          IgnorePointer(child: ExcludeSemantics(child: child)),
+                        ?currentChild,
+                      ],
+                    );
+                  },
+                  child: Center(
+                    key: _phaseKey(phase),
+                    child: switch (phase) {
+                      _TimerViewPhase.ready => _buildReady(now),
+                      _TimerViewPhase.runningCountdown ||
+                      _TimerViewPhase.runningExceeded => _buildRunning(
+                        session!,
+                        now,
+                      ),
+                      _TimerViewPhase.result => _buildResult(session!, now),
+                    },
+                  ),
                 ),
               ),
             );
@@ -364,8 +415,7 @@ class _TimerScreenState extends State<TimerScreen> {
     );
   }
 
-  Widget _buildReady() {
-    final now = DateTime.now();
+  Widget _buildReady(DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
     final completedToday = _completedOneMinuteDates.contains(today);
 
@@ -416,8 +466,7 @@ class _TimerScreenState extends State<TimerScreen> {
     );
   }
 
-  Widget _buildRunning(Session session) {
-    final now = DateTime.now();
+  Widget _buildRunning(Session session, DateTime now) {
     final elapsed = session.elapsedDuration(now);
 
     if (session.hasCompletedOneMinute(now)) {
@@ -454,8 +503,7 @@ class _TimerScreenState extends State<TimerScreen> {
     );
   }
 
-  Widget _buildResult(Session session) {
-    final now = DateTime.now();
+  Widget _buildResult(Session session, DateTime now) {
     final elapsed = session.elapsedDuration(now);
     final completed = session.hasCompletedOneMinute(now);
 

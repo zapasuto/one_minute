@@ -15,6 +15,18 @@ void main() {
     return find.byTooltip('メニュー');
   }
 
+  Finder timerPhaseSwitcher() {
+    return find.byKey(const Key('timer-phase-switcher'));
+  }
+
+  Key? timerPhaseKey(WidgetTester tester) {
+    return tester.widget<AnimatedSwitcher>(timerPhaseSwitcher()).child?.key;
+  }
+
+  Finder timerPhase(String phaseName) {
+    return find.byKey(ValueKey<String>('timer-phase-$phaseName'));
+  }
+
   Future<void> openMenu(WidgetTester tester) async {
     expect(menuButton(), findsOneWidget);
     await tester.tap(menuButton());
@@ -694,6 +706,298 @@ void main() {
     expect(find.text('このアプリについて'), findsOneWidget);
   });
 
+  testWidgets('Timer phase motionは短いfadeのみでreduced motionを尊重する', (
+    tester,
+  ) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(MaterialApp(home: TimerScreen(activity: activity)));
+
+    final normalSwitcher = tester.widget<AnimatedSwitcher>(
+      timerPhaseSwitcher(),
+    );
+    expect(normalSwitcher.duration, const Duration(milliseconds: 180));
+    expect(normalSwitcher.switchInCurve, Curves.easeOut);
+    expect(normalSwitcher.switchOutCurve, Curves.easeOut);
+    expect(
+      normalSwitcher.transitionBuilder(
+        const Text('phase'),
+        const AlwaysStoppedAnimation<double>(1),
+      ),
+      isA<FadeTransition>(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) {
+          return MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          );
+        },
+        home: TimerScreen(activity: activity),
+      ),
+    );
+
+    expect(
+      tester.widget<AnimatedSwitcher>(timerPhaseSwitcher()).duration,
+      Duration.zero,
+    );
+  });
+
+  testWidgets('Timer phase transition中は旧phaseを視覚保持し操作とsemanticsから除外する', (
+    tester,
+  ) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TimerScreen(activity: activity, saveRunningSession: (_) async {}),
+      ),
+    );
+
+    expect(timerPhase('ready'), findsOneWidget);
+    expect(timerPhase('runningCountdown'), findsNothing);
+
+    await tester.tap(find.text('はじめる'));
+    await tester.pump();
+
+    final outgoingReady = timerPhase('ready');
+    final incomingRunning = timerPhase('runningCountdown');
+    expect(outgoingReady, findsOneWidget);
+    expect(incomingRunning, findsOneWidget);
+    expect(
+      find.ancestor(of: outgoingReady, matching: find.byType(FadeTransition)),
+      findsWidgets,
+    );
+    expect(
+      tester
+          .widgetList<IgnorePointer>(
+            find.ancestor(
+              of: outgoingReady,
+              matching: find.byType(IgnorePointer),
+            ),
+          )
+          .any((widget) => widget.ignoring),
+      isTrue,
+    );
+    expect(
+      tester
+          .widgetList<ExcludeSemantics>(
+            find.ancestor(
+              of: outgoingReady,
+              matching: find.byType(ExcludeSemantics),
+            ),
+          )
+          .any((widget) => widget.excluding),
+      isTrue,
+    );
+    expect(
+      find.ancestor(
+        of: incomingRunning,
+        matching: find.byType(ExcludeSemantics),
+      ),
+      findsNothing,
+    );
+    expect(find.text('1分だけ。'), findsOneWidget);
+    expect(find.text('終了'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(timerPhase('ready'), findsNothing);
+    expect(timerPhase('runningCountdown'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('はじめるは保存成功後すぐrunning phaseへ入り開始時刻を遅延しない', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    Session? savedSession;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TimerScreen(
+          activity: activity,
+          saveRunningSession: (session) async {
+            savedSession = session;
+          },
+        ),
+      ),
+    );
+
+    expect(timerPhaseKey(tester), const ValueKey<String>('timer-phase-ready'));
+    await tester.tap(find.text('はじめる'));
+    await tester.pump();
+
+    expect(savedSession, isNotNull);
+    expect(savedSession?.startedAt, isNotNull);
+    expect(
+      timerPhaseKey(tester),
+      const ValueKey<String>('timer-phase-runningCountdown'),
+    );
+    expect(find.text('終了'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('running countdownのtickではphase keyを変えない', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final session = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(seconds: 10)),
+      endedAt: null,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TimerScreen(activity: activity, initialSession: session),
+      ),
+    );
+
+    final phaseKey = timerPhaseKey(tester);
+    expect(phaseKey, const ValueKey<String>('timer-phase-runningCountdown'));
+
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(timerPhaseKey(tester), phaseKey);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('59秒から60秒でrunning exceeded phaseへ切り替わる', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final session = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(seconds: 59)),
+      endedAt: null,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TimerScreen(activity: activity, initialSession: session),
+      ),
+    );
+
+    expect(
+      timerPhaseKey(tester),
+      const ValueKey<String>('timer-phase-runningCountdown'),
+    );
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      timerPhaseKey(tester),
+      const ValueKey<String>('timer-phase-runningExceeded'),
+    );
+    expect(find.text('今日の1分、達成。'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('running exceededのtickではphase keyを変えない', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final session = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(seconds: 61)),
+      endedAt: null,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TimerScreen(activity: activity, initialSession: session),
+      ),
+    );
+
+    final phaseKey = timerPhaseKey(tester);
+    expect(phaseKey, const ValueKey<String>('timer-phase-runningExceeded'));
+
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(timerPhaseKey(tester), phaseKey);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('終了成功後は保存順序を維持してresult phaseへ切り替わる', (tester) async {
+    final activity = Activity(
+      id: 'temporary-activity',
+      name: '読書',
+      createdAt: DateTime(2026, 7, 7),
+      updatedAt: DateTime(2026, 7, 7),
+      isActive: true,
+    );
+    final session = Session(
+      id: 'running-session',
+      activityId: activity.id,
+      startedAt: DateTime.now().subtract(const Duration(seconds: 10)),
+      endedAt: null,
+    );
+    final operations = <String>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TimerScreen(
+          activity: activity,
+          initialSession: session,
+          saveSessionHistory: (_) async {
+            operations.add('save');
+          },
+          clearRunningSession: () async {
+            operations.add('clear');
+          },
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('終了'));
+    await tester.pump();
+
+    expect(operations, ['save', 'clear']);
+    expect(timerPhaseKey(tester), const ValueKey<String>('timer-phase-result'));
+    expect(find.text('始められた。それで十分。'), findsOneWidget);
+
+    await tester.tap(find.text('おわる'));
+    await tester.pump();
+    expect(timerPhaseKey(tester), const ValueKey<String>('timer-phase-ready'));
+  });
+
   testWidgets('実行中Sessionを保存してからタイマーを開始する', (WidgetTester tester) async {
     final now = DateTime.now();
     final activity = Activity(
@@ -730,6 +1034,7 @@ void main() {
       'session-${savedSession?.startedAt.microsecondsSinceEpoch}',
     );
     expect(find.text('終了'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('活動を変更'), findsNothing);
     expect(find.text('通知を設定'), findsNothing);
     expect(find.text('このアプリについて'), findsNothing);
@@ -1191,6 +1496,7 @@ void main() {
 
     await tester.tap(find.text('はじめる'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('おかえり。'), findsNothing);
     await tester.pumpWidget(const SizedBox());
