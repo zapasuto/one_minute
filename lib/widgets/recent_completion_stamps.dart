@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:one_minute/widgets/completion_stamp.dart';
 
 class RecentCompletionStamps extends StatelessWidget {
   const RecentCompletionStamps({
@@ -54,7 +55,7 @@ class RecentCompletionStamps extends StatelessWidget {
         Text(_weekdayLabels[date.weekday - 1]),
         const SizedBox(height: 6),
         completed
-            ? _buildStamp(context, comeback: comeback)
+            ? _buildStamp(comeback: comeback)
             : const SizedBox(width: _stampSize, height: _stampSize),
         const SizedBox(height: 6),
         Text('${date.day}'),
@@ -62,27 +63,16 @@ class RecentCompletionStamps extends StatelessWidget {
     );
   }
 
-  Widget _buildStamp(BuildContext context, {required bool comeback}) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
+  Widget _buildStamp({required bool comeback}) {
+    return SizedBox(
       key: stampKey,
       width: _stampSize,
       height: _stampSize,
-      decoration: BoxDecoration(
-        color: comeback
-            ? colorScheme.secondaryContainer
-            : colorScheme.primaryContainer,
-        shape: BoxShape.circle,
-      ),
-      alignment: Alignment.center,
-      child: Icon(
-        comeback ? Icons.replay_rounded : Icons.check,
-        key: comeback ? comebackStampKey : normalStampKey,
-        size: 18,
-        color: comeback
-            ? colorScheme.onSecondaryContainer
-            : colorScheme.onPrimaryContainer,
+      child: CompletionStamp(
+        style: comeback
+            ? CompletionStampStyle.comeback
+            : CompletionStampStyle.normal,
+        iconKey: comeback ? comebackStampKey : normalStampKey,
       ),
     );
   }

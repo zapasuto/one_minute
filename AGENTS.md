@@ -332,6 +332,14 @@ visible UIへfailure wordingや罪悪感を誘う文言を追加しない。
 - future monthへ移動できる仕様にしない。
 - future dateに異常な履歴があっても、達成・復帰stampとして表示しない。
 - 月間「1分の先」は`SessionSummary.monthlyExceededDuration()`を再利用し、calendar側で同じ集計を重複実装しない。
+- 画面タイトルは「これまで」。
+- 月表示は`YYYY年M月`形式で、0埋めしない。
+- 月間calendarは月曜始まりにする。
+- 初期表示月は現在月にし、last viewed monthを保存しない。
+- 前月・次月操作は最古の終了済みSession月から現在月までの範囲に制限する。
+- blank dayは日付数字だけを表示し、dot、dash、empty checkbox等を追加しない。
+- 「1分の先」の補助文は0秒なら表示せず、表示する場合は`「1分だけ」のつもりで、{時間}続けました。`を使う。
+- 「これまで」画面をready導線へ接続する実装詳細は、正式なnavigation工程まで追加しない。
 
 ## ローカル通知の固定仕様
 
