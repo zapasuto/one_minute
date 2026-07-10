@@ -62,13 +62,7 @@ jobs:
           ci_keystore="$RUNNER_TEMP/one-minute-ci-upload-keystore.jks"
           ci_key_properties="$GITHUB_WORKSPACE/android/key.properties"
           ci_signing_password="$(
-            python3 - <<'PY'
-import secrets
-import string
-
-alphabet = string.ascii_letters + string.digits
-print(''.join(secrets.choice(alphabet) for _ in range(48)))
-PY
+            python3 -c 'import secrets, string; alphabet = string.ascii_letters + string.digits; print("".join(secrets.choice(alphabet) for _ in range(48)))'
           )"
 
           keytool -genkeypair \
